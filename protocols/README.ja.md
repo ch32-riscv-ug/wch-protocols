@@ -19,7 +19,6 @@
 | [software-usb.ja.md](software-usb.ja.md) | software USB(V003 系の bit-bang USB。hardware USB 無し chip) | L1/L2 を firmware 合成 | `attested`(解説が主) |
 | [dap.ja.md](dap.ja.md) | CMSIS-DAP(ARM mode) | L3 DAP | `todo`(mode 切替は `verified`) |
 
-線上・自作 probe・host ツールの landscape(採用事例・言語・license・リンク): [../references/probe-ecosystem.ja.md](../references/probe-ecosystem.ja.md)。
 
 <a id="dependencies"></a>
 

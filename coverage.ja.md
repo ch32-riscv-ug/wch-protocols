@@ -39,7 +39,6 @@
 | [link-to-target](protocols/link-to-target.ja.md) | **V003 SWIO = 実装可 / RVSWD = 概ね実装可** | SWIO で DMI・memory・CPU 制御・flash・boot 切替(E123〜E131)、RVSWD の short / long / burst の frame | RVSWD の形式の選択規則、**SWIO の pulse 幅・電気条件の許容限界**(既知の動作点は実証済み) |
 | [dap](protocols/dap.ja.md) | **未着手** | **mode 切替(両方向 `verified`)** | CMSIS-DAP v1/v2 判定。DAP mode の capture |
 | [captures](captures/README.ja.md) | (方法論 + 実例) | capture の取り方・replay 検証・**注釈付き実 fixture**(USB: attach・probe firmware 更新・H417 のコア選択、線: V003 / X035 の flash と LinkE の各操作) | ISP / DAP / HID BL の capture はこの repo の fixture に無い(ISP と HID BL は ch32rv の replay fixture にある) |
-| [references/probe-ecosystem](references/probe-ecosystem.ja.md) | (索引) | probe/host ツール選定、参照実装・言語の索引 | — |
 | guides([overview](guides/overview.ja.md)/[advanced](guides/advanced.ja.md)) | (ガイド) | 全体像・層モデル・RE 方法論 | — |
 
 ## 3. 穴と、次に集める情報(優先順)
@@ -50,7 +49,7 @@
 
 <a id="h417-core-control"></a>
 
-- **H417 の選択コア制御**: [hartsel 0 / 1 と CSR 読み出し、コア 1 の halt / resume / step](protocols/riscv-debug-module.ja.md#h417-core-select) は CH32H417QEU6 / LinkE FW 2.22 で確認済み([依頼 0009 の証拠](captures/fixtures/ch32h417-core-select-2026-10-10/README.ja.md)、ch32rv の実機 capture)。残るのは選択コアの reset、DetachChip・再 attach 時の両コア状態・選択保持、高速 bulk read が hartsel を保つか、他 firmware / 他 H41x、必要なら物理 SWIO capture。
+- **H417 の選択コア制御**: [hartsel 0 / 1 と CSR 読み出し、コア 1 の halt / resume / step](protocols/riscv-debug-module.ja.md#h417-core-select) は CH32H417QEU6 / LinkE FW 2.22 で確認済み(2026-10-10、ch32rv の実機の USB capture 2 セッション)。残るのは選択コアの reset、DetachChip・再 attach 時の両コア状態・選択保持、高速 bulk read が hartsel を保つか、他 firmware / 他 H41x、必要なら物理 SWIO capture。
 
 <a id="chip-id-vs-memory"></a>
 
@@ -59,7 +58,7 @@
 - **RstOut の電気的な効果**([pc-to-link](protocols/pc-to-link.ja.md#cmd-rst-out)): LinkE 2.22 は `81 0d 01 13` を受理する。RST を NRST につないだ target で、USB と NRST の線を同時に収録する。
 
 1. **WCH-Link error 応答 frame 形式**([pc-to-link](protocols/pc-to-link.ja.md) §3): 異常系(target 無し `0x55` 等)の capture 収集。
-2. **flash/erase/DMI・ISP・HID BL の実 capture** を [captures/fixtures/](captures/fixtures/) に注釈付きで追加(ch32rv の replay fixture にある)。
+2. **flash/erase/DMI・ISP・HID BL の実 capture** に注釈を付け、読めた結論を protocols に書く(素材は ch32rv の replay fixture。波形を残すときは wireskein-captures)。
 
 **P2 — 要 capture(純正ツール)**
 
@@ -79,8 +78,7 @@
 
 ## 5. protocol の外側 — ツール側の穴(別軸)
 
-protocol が読めても「手に入る道具」が LinkE に偏っている。**汎用 probe(任意 MCU をライタに)と PC 連携(UART / USB / Wi-Fi / ブラウザ)**の穴と設計案は [references/generic-probe-design.ja.md](references/generic-probe-design.ja.md) にまとめた。要点: probe は DMI ブリッジだけでよい(chip 知識は host)、latency 対策に batch + RAM stub を protocol に最初から入れる、最大の空白は driver レスのブラウザ書込。
+protocol が読めても「手に入る道具」が LinkE に偏っていた穴(任意 MCU をライタにする汎用 probe、PC との連携)は、OEP([oep-spec](https://github.com/Open-Embedded-Probe/oep-spec)、[oep-probe-arduino](https://github.com/Open-Embedded-Probe/oep-probe-arduino))と ch32rv が埋めた。
 
 **マイコンレス直接書込**(probe 無し、USB ケーブルだけ)の設計空間は [references/bootloader-design-space.ja.md](references/bootloader-design-space.ja.md)。要点: 勝負は BL への **entry**(常時 BL 先行 + host 検出窓 + Core が全 sketch に reboot-to-BL hook を保証 = ボタン不要)、BL は小さく保ち RAM stub で能力拡張、**第 3 の道 = board 内蔵ライタ MCU**(UIAPduino V006 の実例。entry 問題を消すが、内蔵 MCU の software USB と minichlink 固定が実地の限界 → HW USB 化と共通 protocol が要件)。
 
-上記 2 本の**前提**は [references/ecosystem-any-hardware.ja.md](references/ecosystem-any-hardware.ja.md)。要点: 目標は UIAPduino の逆(hardware に依らず**どんな board・bare chip もつながる**)。hardware 制御度を T0(一切触れない)〜T3(出荷時 pre-flash)の 4 階層で分け、**T0 で成立する設計を core** にする。共通に保つのは host・chip 知識・protocol・識別、差し替えるのは backend(probe / 内蔵ライタ / target BL / factory ISP)で、host は capability 宣言で選ぶ。初回 probe は不可避だが「書けた board が次の probe になる」連鎖 bootstrap で軽くする。**USB ID は pid.codes(`0x1209`)で BL / app / probe の PID を分け、chip UID を serial string に**(hardware USB があっても WCH VID を名乗る権利は生じない。`4348:55E0` 衝突が反例)。

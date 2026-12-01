@@ -54,7 +54,7 @@
 
 ## H417 の単一コア選択と CSR 読み出し
 
-**verified の範囲**: CH32H417QEU6(chip ID `0x4170053d`、family `0xc6`)と WCH-LinkE(serial `49808F06CE30`、USB `1a86:8010`、FW **2.22** / raw `02 16`)、SWIO → PB9、speed low での **hartsel 0 / 1 の選択・DMCONTROL readback・下表の CSR 読み出し**。2026-10-10 に ch32rv 側で取得した独立した 2 attach セッションの USB capture と結果を収載した。[証拠と照合方法](../captures/fixtures/ch32h417-core-select-2026-10-10/README.ja.md)。既存 CLI の `--core 1` 対応を示すものではない。
+**verified の範囲**: CH32H417QEU6(chip ID `0x4170053d`、family `0xc6`)と WCH-LinkE(serial `49808F06CE30`、USB `1a86:8010`、FW **2.22** / raw `02 16`)、SWIO → PB9、speed low での **hartsel 0 / 1 の選択・DMCONTROL readback・下表の CSR 読み出し**。根拠は 2026-10-10 に ch32rv 側で取得した独立した 2 attach セッションの USB capture。既存 CLI の `--core 1` 対応を示すものではない。
 
 [RISC-V Debug Module 一次仕様](https://docs.riscv.org/reference/debug/v1.0/debug_module.html)では、単一 hart は `hasel=0` と `hartsel` で選ぶ。`hartsello`(hartsel 下位 10 bit)は DMCONTROL bits[25:16]、`hartselhi`(上位 10 bit)は bits[15:6]。abstract command の busy 中は hartsel を変更しない。**測定は index 0 / 1 のみ**で、HARTSELLEN・全 index・Hart Array Mask は探索していない。hart index と mhartid の一致もこの 2 index に限定する。
 

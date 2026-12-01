@@ -206,7 +206,7 @@ clock の空き時間ではなく、START / STOP で区切る。
 |---|---|
 | **bit-bang しやすい** | フレーム途中に turnaround のタイミングハザードが無い |
 | **効率は悪い** | long 形式では nop でも 42 + 42 bit、short 形式でも 52 bit 流れる。SWD は 8 bit の request で「読むだけ」が済む |
-| **PIO / PIOC 向き** | 「N bit 押し込んで N bit 読む」だけなので状態機械が小さい。**CH32X035 の PIOC が「2 ピンのプロトコル制御」用に作られている**のと噛み合う(→ [../references/harness-board-survey.ja.md](../references/harness-board-survey.ja.md) §2.1) |
+| **PIO / PIOC 向き** | 「N bit 押し込んで N bit 読む」だけなので状態機械が小さい。**CH32X035 の PIOC が「2 ピンのプロトコル制御」用に作られている**のと噛み合う |
 
 <a id="third-party"></a>
 
@@ -338,5 +338,4 @@ CH32X315 / V407 / M030 は 1 線(SWIO)で起き、DMI の非標準の番地で 2
 
 ## 参照
 
-- 第三者 probe の全体像(host protocol 方式・probe MCU 比較): [../references/probe-ecosystem.ja.md](../references/probe-ecosystem.ja.md)
 - 運ぶ中身: [riscv-debug-module.ja.md](riscv-debug-module.ja.md) / それを USB に載せる殻: [pc-to-link.ja.md](pc-to-link.ja.md)

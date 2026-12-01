@@ -7,7 +7,7 @@
 CH32V003(QingKe V2A)や CH32V00x・CH641 は **USB peripheral を持たない**。それでも USB 機器として振る舞うために、**2 本の GPIO を D+/D− に見立て、USB 1.1 low-speed を丸ごとソフトで叩く**のが software USB。代表実装は [rv003usb](https://github.com/cnlohr/rv003usb)(cnlohr)。これは:
 
 - **custom bootloader** の transport(→ [custom-bootloader.ja.md](custom-bootloader.ja.md))、
-- **V003 を probe 化する**ときの host link(→ [../references/probe-ecosystem.ja.md](../references/probe-ecosystem.ja.md) の rvswdio_programmer)、
+- **V003 を probe 化する**ときの host link([rvswdio_programmer](https://github.com/cnlohr/rv003usb/tree/master/rvswdio_programmer))、
 - 一般の V003 USB 機器ライブラリ、
 
 の土台になっている。**hardware USB を持つ chip(下記)では不要**。
@@ -92,7 +92,7 @@ ch32fun の [`examples_usb/bootloader`](https://github.com/cnlohr/ch32fun/tree/m
 ## 7. 参照
 
 - 一次実装: [rv003usb](https://github.com/cnlohr/rv003usb)(software USB + bootloader、V003)/ ch32fun [`examples_usb/bootloader`](https://github.com/cnlohr/ch32fun/tree/master/examples_usb/bootloader)(hardware USB 移植・stub 設計)。
-- これを使う probe: [rvswdio_programmer](https://github.com/cnlohr/rv003usb/tree/master/rvswdio_programmer)(→ [../references/probe-ecosystem.ja.md](../references/probe-ecosystem.ja.md))。
+- これを使う probe: [rvswdio_programmer](https://github.com/cnlohr/rv003usb/tree/master/rvswdio_programmer)。
 - custom bootloader 全体(DFU/UF2/UART/HID): [custom-bootloader.ja.md](custom-bootloader.ja.md)。factory ISP: [pc-to-device-isp.ja.md](pc-to-device-isp.ja.md)。
 - **標準 BL を入れ替えるべきかの判断**(完全上位の 6 条件・1,920 B の内訳・app 側で足りる理由): [../references/v003-bootloader-replacement.ja.md](../references/v003-bootloader-replacement.ja.md)
 - software USB を **target 自身の BL** に使うか、**board 内蔵ライタ MCU** に使うか(UIAPduino V003 → V006 の判断。内蔵側でも low-speed の限界が出る): [../references/bootloader-design-space.ja.md](../references/bootloader-design-space.ja.md) §6b。

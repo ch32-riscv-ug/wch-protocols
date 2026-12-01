@@ -51,7 +51,6 @@ target(チップ)に到達する経路は 4 つあり、通る層が違う。詳
 | custom bootloader(BOOT 領域表・切替レジスタ・HID scratchpad BL protocol、DFU/UF2/UART/OTA 事例) | [protocols/custom-bootloader.ja.md](protocols/custom-bootloader.ja.md) | `attested`(BOOT 領域・HID BL)。事例の節は解説 |
 | software USB(V003 系の bit-bang USB。hardware USB 無し chip) | [protocols/software-usb.ja.md](protocols/software-usb.ja.md) | `attested`(解説が主) |
 | CMSIS-DAP(ARM mode) | [protocols/dap.ja.md](protocols/dap.ja.md) | `todo`(mode 切替だけ `verified`) |
-| 自作 probe / host ツール landscape(採用事例・言語・リンク) | [references/probe-ecosystem.ja.md](references/probe-ecosystem.ja.md) | 索引(status の対象外) |
 
 <a id="status"></a>
 
@@ -89,11 +88,7 @@ target(チップ)に到達する経路は 4 つあり、通る層が違う。詳
 - [`captures/`](captures/) — 仕様の根拠にした capture(USB / 線)と解析 script([captures/README.ja.md](captures/README.ja.md))
 - [`experiments/`](experiments/) — 実測の規則と実験台帳([README.ja.md](experiments/README.ja.md):計画 → 実行 → レポート、証拠の水準 / [LEDGER.ja.md](experiments/LEDGER.ja.md):事実・候補・未決)。E 番号は変えない(他の repo から番号で引用されている)
 - [`references/`](references/) — 調査メモと周辺の設計検討。protocol の仕様ではない
-  - 先行実装・道具の索引: [probe-ecosystem](references/probe-ecosystem.ja.md)
   - bootloader と flash stub の横断調査: [bootloader-survey](references/bootloader-survey.ja.md)(データは [data/bootloader-survey/](references/data/bootloader-survey/))、[bootloader-design-space](references/bootloader-design-space.ja.md)、[unified-bootloader-design](references/unified-bootloader-design.ja.md)(draft)、[v003-bootloader-replacement](references/v003-bootloader-replacement.ja.md)
-  - 自作 probe / DUT harness の検討(OEP の前身。論点の索引は [harness-index](references/harness-index.ja.md)): harness-* 、[generic-probe-design](references/generic-probe-design.ja.md)、[ecosystem-any-hardware](references/ecosystem-any-hardware.ja.md)、[dut-harness-design](references/dut-harness-design.ja.md) ほか
-  - ESP32-P4 の USB HS と logic capture: [p4-usb-hs-summary](references/p4-usb-hs-summary.ja.md)、[p4-probe-roadmap](references/p4-probe-roadmap.ja.md)、[p4-sample-rate-selection](references/p4-sample-rate-selection.ja.md)、[p4-profiling-methods](references/p4-profiling-methods.ja.md)、[capture-compression](references/capture-compression.ja.md)、[pin-discovery](references/pin-discovery.ja.md)
-  - USB の識別子と driver: [windows-winusb-binding](references/windows-winusb-binding.ja.md)、[usb-host-descriptor-persistence](references/usb-host-descriptor-persistence.ja.md)、[pid-acquisition-roadmap](references/pid-acquisition-roadmap.ja.md)
 - [`tools/`](tools/) — repo の保守用 script([gen_command_tables.py](tools/gen_command_tables.py): コマンド表を CSV から作る / [check_anchors.py](tools/check_anchors.py): 見出しの明示アンカーと、アンカーへのリンクを確かめる)
 - [`CHANGELOG.md`](CHANGELOG.md) — 版ごとの変更
 

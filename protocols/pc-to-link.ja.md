@@ -104,7 +104,7 @@ probe → host:  0x81 | reason | len | ...       (エラー。観測した形)
 
 ### 4a. H417 のコア選択を運ぶ DmiOp
 
-**`verified` の範囲**: WCH-LinkE FW 2.22(serial `49808F06CE30`、`1a86:8010`) → CH32H417QEU6(`0x4170053d` / family `0xc6`)、SWIO → PB9、speed low。専用 vendor コマンドは無く、`DmiOp` で標準 DMCONTROL の hartsel を書く。同一 attach 内で `1 → 0 → 1 → 0`、独立した 2 セッションで確認。[capture と構造化結果](../captures/fixtures/ch32h417-core-select-2026-10-10/README.ja.md)。
+**`verified` の範囲**: WCH-LinkE FW 2.22(serial `49808F06CE30`、`1a86:8010`) → CH32H417QEU6(`0x4170053d` / family `0xc6`)、SWIO → PB9、speed low。専用 vendor コマンドは無く、`DmiOp` で標準 DMCONTROL の hartsel を書く。同一 attach 内で `1 → 0 → 1 → 0`、独立した 2 セッションで確認(2026-10-10、ch32rv の USB capture)。
 
 | 操作 | command OUT (`0x01`) | command IN (`0x81`) |
 |---|---|---|
@@ -355,7 +355,7 @@ probe 自身の firmware を書き換える経路。**target とは無関係**�
 ```
 
 - **`81 0f 01 01` = IAP entry**([コマンド表](#cmd-iap-entry))。応答は返らず、probe はそのまま bootloader へ落ちる。
-- **時間の実測**(109,544 B の image。Windows = 純正 [fixture](../captures/fixtures/linke-iap-update-fw212-to-222.ndjson)、Linux = ch32rv [fixture](../captures/fixtures/linke-iap-update-fw213-to-222-linux.ndjson)):
+- **時間の実測**(109,544 B の image。Windows = WCH-LinkUtility V3.00 で 2.12 → 2.22 の USBPcap、Linux = ch32rv で 2.13 → 2.22 の capture):
 
   | 事象 | Windows 純正 | Linux(usbipd 経由) |
   |---|---|---|
@@ -405,7 +405,7 @@ probe → 00 00                                (毎回この 2 byte)
   - **含意: ack の timeout は 170 ms より十分大きく取る**(probe-rs 既定の 100 ms 固定では 64 転送ごとに必ず失敗する。ch32rv は 3 s)。
   - 書込 pass の端数(最後の stall 以降の 34 packet = 2,024 B)は、**照合 pass の最初の frame で flush される**(そこだけ ~170 ms)。つまり `0x82` は単なる比較ではなく、少なくとも保留分の書込を確定させる。
 - **開始(`81 02 0000`)の ack は ~10 ms**。107 KB の一括消去には短すぎるので、**消去は書込 pass 中の stall 側**にあると見るのが自然(直接の証拠ではない)。
-- 実バイトの抜粋は [linke-iap-update-fw212-to-222.ndjson](../captures/fixtures/linke-iap-update-fw212-to-222.ndjson)(Windows 純正)と [linke-iap-update-fw213-to-222-linux.ndjson](../captures/fixtures/linke-iap-update-fw213-to-222-linux.ndjson)(ch32rv・同じ image)。**同じ image なら seq 番号まで一致する**。
+- Windows 純正と ch32rv の capture(同じ image)を比べると、**同じ image なら seq 番号まで一致する**(書込 1,826 転送・照合 1,826 転送、ack 3,653 個はすべて `0000`)。
 
 <a id="iap-image"></a>
 
@@ -474,7 +474,7 @@ WCH-LinkUtility の `Firmware_Link/` に平文で入っている。**全ファ�
 
 #### image の入手
 
-**image は再配布せず、利用者に WCH 純正から取ってもらう。** 配布元は WCH の [WCH-LinkUtility 配布ページ](https://www.wch.cn/downloads/WCH-LinkUtility_ZIP.html)(**中国語サイトのみ**。英語サイトには見当たらない → §10b.3)。ZIP を展開した `WCH-LinkUtility/Firmware_Link/` に §10b.3 の image が平文で入っている。MounRiver Studio / WCH の IDE 同梱版にも同じものがある。tool 側は **既知の sha256 と照合する**形にしておくとよい([fixture](../captures/fixtures/linke-iap-update-fw213-to-222-linux.ndjson) の `_trim.image_sha256`)。
+**image は再配布せず、利用者に WCH 純正から取ってもらう。** 配布元は WCH の [WCH-LinkUtility 配布ページ](https://www.wch.cn/downloads/WCH-LinkUtility_ZIP.html)(**中国語サイトのみ**。英語サイトには見当たらない → §10b.3)。ZIP を展開した `WCH-LinkUtility/Firmware_Link/` に §10b.3 の image が平文で入っている。MounRiver Studio / WCH の IDE 同梱版にも同じものがある。tool 側は **既知の sha256 と照合する**形にしておくとよい(上の 2.22 の image は `9c1cd70565ee339409f8bf1f9e466ed0495e0e903fab4fd1044ac55ceb5d6695`)。
 
 <a id="iap-paths"></a>
 

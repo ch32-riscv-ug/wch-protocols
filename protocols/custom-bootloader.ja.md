@@ -108,6 +108,8 @@ BL は **HID の feature report だけ**で動く(class request `SET_REPORT 0x21
 | feature report ID | **`0xAA`**: 127 B(+ID = 128 B) | **`0xA8`**: 7 B / **`0xAA`**: 127 / **`0xAB`**: 1,024+127 / **`0xAC`**: 2,048+127 / **`0xAD`**: 3,072+127 / **`0xAE`**: 4,095(Windows/macOS の上限)/ **`0xAF`**: 5,120+127 / **`0xB0`**: 6,144+127 B(ID = `0xAA + ⌈size/1024⌉`。host は `0xAD`/`0xB0` を GET して実サイズを探る) |
 | scratchpad | RAM `0x20000100`、**128 B**。`runwordpad` = `0x20000180` | RAM `.scratchpad`、**6,144 + 128 B** |
 
+**UIAPduino Pro Micro CH32V003 V1.4 の工場出荷時の中身**(2026-09-19、未使用の 1 台を WCH-LinkE 2.22 + minichlink で 3 回読み、3 回とも一致。復旧の基準): BOOT 1,920 B(製品の bootloader)`968da9139808dd1916cf2e8e39a1a3aa2faad7b7cdd345b906ed3042bac99f8f`、user flash 16 KiB(初期の application)`3e1a9a41257cd4ba9f45f8dfae37e40e25d061ed139be9e5a119fba11bd627aa`、option 16 B `ff8cacb6b5a87ee3913e25710c08b6fda9ddd73e4cc9d3512730b7da49043cd8`(USER/RDPR = `08f7` / `5aa5`、DATA と WRPR は `00ff`)。application だけ壊れた別の 1 台は、BOOT と option がこれと一致し、application を書き戻して同じ sha256 に戻った。読み出した image はベンチの `results/` にある(Git 管理外)。
+
 <a id="hid-hosts"></a>
 
 ### host 実装(3 つ)
@@ -189,7 +191,7 @@ report:  [ID] [AA 00 00 00] [stub code …] [args …] [data …] … [CD AB 34 
 ## 5. 未解読 / 要調査
 
 - WCH IAP(UART / USB)は [wch-iap.ja.md](wch-iap.ja.md) で **byte 確定**(EVT 転記。シリーズは [§2 の表](wch-iap.ja.md#series-parameters))。残るは WCHMcuIAP の実 capture。
-- §2b の HID scratchpad protocol を **USB capture で verified 化**(feature report の実バイト、`0x1234ABCD` の位置、完了印 `0xFF`)。材料: ch32rv の replay fixture [hid-flash-v003.ndjson](https://github.com/ch32-riscv-ug/ch32rv/blob/v0.24.0/tests/fixtures/replay/hid-flash-v003.ndjson)(rv003usb の BL `1209:b803`、CH32V003、`boot hid flash` の全往復)。128 B の feature report の末尾 4 byte は `cd ab 34 12`(= `0x1234ABCD`)。注釈を付けて `captures/fixtures/` に取り込むのが残り。
+- §2b の HID scratchpad protocol を **USB capture で verified 化**(feature report の実バイト、`0x1234ABCD` の位置、完了印 `0xFF`)。材料: ch32rv の replay fixture [hid-flash-v003.ndjson](https://github.com/ch32-riscv-ug/ch32rv/blob/v0.24.0/tests/fixtures/replay/hid-flash-v003.ndjson)(rv003usb の BL `1209:b803`、CH32V003、`boot hid flash` の全往復)。128 B の feature report の末尾 4 byte は `cd ab 34 12`(= `0x1234ABCD`)。注釈を付けて結論を §2b に書くのが残り。
 - wch-uf2 / Swindle DFU / PlumBL / tinyboot の header・CRC・entry の実バイト(手元にソース無し。転記待ち)。
 - V003 の option byte で BOOT 起動を選ぶ手順(rv003usb `configurebootloader` の `OPTER` の意味)を RM と突き合わせる。
 - V20x/V30x の 28 KB BOOT 領域に自作 BL を置く実例(ch32fun は「stub 追加で可」と注記、未検証)。
@@ -200,5 +202,4 @@ report:  [ID] [AA 00 00 00] [stub code …] [args …] [data …] … [CD AB 34 
 
 - WCH IAP(UART 実測済み): [serial-and-print.ja.md](serial-and-print.ja.md) §1
 - factory ISP との区別: [pc-to-device-isp.ja.md](pc-to-device-isp.ja.md)
-- host ツール・probe 一覧: [../references/probe-ecosystem.ja.md](../references/probe-ecosystem.ja.md)
 - **自分で BL を設計するときの設計空間**(entry 方式・能力・chip 別制約・BL↔Core↔host 契約・内蔵ライタ MCU): [../references/bootloader-design-space.ja.md](../references/bootloader-design-space.ja.md)
