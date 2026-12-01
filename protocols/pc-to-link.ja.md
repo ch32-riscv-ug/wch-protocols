@@ -263,6 +263,8 @@ option bytes は通常の page と手順が違う(専用の unlock と OPTPG/OPT
 |---|---|---|---|---|---|---|---|
 | `81 0d 02 ee 00` | <a id="cmd-sdi-print-enable"></a>**SDI print enable** | `82 0d 01 {00=成功 / ff=非対応}` | `verified` | yes / yes | LinkE 2.22 · V203 L103 | usb-capture; wlink | flag は直感と逆(`00` = enable)。AttachChip の後に実 family で SetSpeed を送り直してから送る 別名: wlink=SetSdiPrintEnabled(true) |
 | `81 0d 02 ee 01` | <a id="cmd-sdi-print-disable"></a>**SDI print disable** | `82 0d 01 {00=成功 / ff=非対応}` | `verified` | yes / yes | LinkE 2.22 · V203 L103 | usb-capture; wlink | 別名: wlink=SetSdiPrintEnabled(false) |
+| `81 0d 02 ee 02` | <a id="cmd-wire-mode"></a>**1 線のモード** | `82 0d 01 00` | `verified` | yes / yes | LinkE 2.23 · X315 | wire-capture; wireskein-captures x315-linke-2026-11-20 | WCH-LinkUtility の「1 線」。LinkE の RAM のモードで、USB のセッションをまたいで残り、LinkE の電源を切ると消える。この LinkE は接続の頭に 2 線で「1 線へ戻す」DMI の書き込みを出す([link-to-target](link-to-target.ja.md#one-two-wire)) |
+| `81 0d 02 ee 03` | <a id="cmd-wire-mode-two"></a>**2 線のモード** | `82 0d 01 00` | `verified` | yes / yes | LinkE 2.23 · X315 | wire-capture; wireskein-captures x315-linke-2026-11-20 | WCH-LinkUtility の「2 線」。接続のたびに 1 線で 2 線へ移す DMI の書き込みをしてから 2 線で続ける。2 線へ移していない chip では各セッションの最初の接続が答えない。chip を 2 線のまま `ee 02` に戻すと、chip の電源を入れ直すまで接続できなかった |
 <!-- END generated:wchlink-commands section=8 -->
 
 - **SDI enable 手順**: GetProbeInfo → SetSpeed(family=`0x01`)→ AttachChip → **SetSpeed(実 family)** → **`81 0d 02 ee 00`**。詰まりやすい点は 2 つ: enable の flag が逆(`ee 01` は disable)、AttachChip の後に実 family で SetSpeed を送り直す(LinkE が forward する DM data の番地がこれで決まると見られる)。wlink の `sdi-print enable` の usbmon capture と一致。enable の後は vendor interface を解放してよい。

@@ -269,6 +269,20 @@ WCH 公開仕様は薄いが、**動作を主張する第三者実装が複数�
 - **V003 の接続では RCC に触れない**。メモリの読出しは abstract memory access ではなく、program buffer 8 語に置いた routine を command `0x00040000`(postexec のみ)で実行する方式。番地は data1、値は data0 で受け渡す。
 - **V003 の接続前の 32 パルス**: 接続の最初に、約 900 ns の LOW(SWIO の「0」の幅)が約 1.1 µs 間隔で 32 個並ぶ(20 ns のひげが 1 個混ざることがある)。同じ時刻に L103 では short frame が 3 個(dmcontrol ← `0x40000001`、dmstatus の読出し、dmcontrol ← `0x40000000`)出るが、LOW 区間の並びは一致しない。意味は分からない。
 
+<a id="one-two-wire"></a>
+
+### 1 線と 2 線の切り替え(1 線 / 2 線の両方を持つ chip)
+
+CH32X315 / V407 / M030 は 1 線(SWIO)で起き、DMI の非標準の番地で 2 線(RVSWD)に移る。根拠: WCH-LinkE fw 2.23 → X315MCU6 の線(2026-11-20、OEP の ESP32-P4X で LinkE 側のピンから収録。原本は wireskein-captures `x315-linke-2026-11-20/two-wire/`)と、OEP の probe での V407WEU6 / M030G8R7 の実験(2026-10-22)。
+
+- **2 線にする**: 1 線で `0x7e`(config_pre)← `0x5aa50401`、続けて `0x7d`(config)← `0x5aa58403`。この後は RVSWD(SWDIO = PA13、SWCLK = PA14)で答える。**1 線へ戻す**: `0x7e` ← `0x5aa58401`、`0x7d` ← `0x5aa58403`。config_pre の bit 15 が 0 で 2 線、1 で 1 線(QingKe のマニュアルの表と逆に見える)。
+- 1 線で読んだ attach 直後の値(書く前): V407 `0x7c` = `0x11538403`、`0x7d` = `0x5aa58401`、`0x7e` = `0x00000400`、`0x7f` = `0x46710011`。M030 は `0x11038403` / `0x5aa58401` / `0x00000400` / `0x03bb0810`。
+- config に `0x5aa58000` を書くと(V407)、1 線は切れ、2 線にも入らず、電源を入れ直すまで答えなかった。config の下位は `0x8403` が要る。
+- **保存されない**: option byte は前後で同じ。X315 は電源を入れると 1 線で起きる。system reset / NRST の後に 2 線が残るかは未確定。
+- **速さ**: LinkE の速さ high で、2 線の SWCLK は約 472 kHz、DMI のフレームの間隔は 1 線の約 46 µs に対して約 125 µs。2 線の速さは別の命令(`81 0c 02 …`、WCH の DLL の `SetTwolineLowSpeed` と見られる)で決まるらしい(未確認)。
+- LinkE の側の切り替えは [pc-to-link](pc-to-link.ja.md#cmd-wire-mode) の `81 0d 02 ee 02` / `ee 03`。2 線のモードの LinkE は接続のたびに 1 線で上の書き込みをしてから 2 線で続け、1 線のモードの LinkE は接続の頭に 2 線で「1 線へ戻す」書き込みを出す。
+- 未確定: リセット後に 2 線が残るか、2 線の速さの命令、1 線のとき PA14 を GPIO に使えるか、CPU から config を書けるか。
+
 <a id="detach-sequence"></a>
 
 ### DetachChip の DMI 列
