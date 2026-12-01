@@ -86,7 +86,6 @@ target(チップ)に到達する経路は 4 つあり、通る層が違う。詳
 - [`guides/`](guides/) — 全体を説明するガイド(初心者向け [overview.ja.md](guides/overview.ja.md) / 上級者向け [advanced.ja.md](guides/advanced.ja.md))
 - [`coverage.ja.md`](coverage.ja.md) — 文書ごとの実装可否と、残っている問い
 - [`captures/`](captures/) — 仕様の根拠にした capture(USB / 線)と解析 script([captures/README.ja.md](captures/README.ja.md))
-- [`experiments/`](experiments/) — 実測の規則と実験台帳([README.ja.md](experiments/README.ja.md):計画 → 実行 → レポート、証拠の水準 / [LEDGER.ja.md](experiments/LEDGER.ja.md):事実・候補・未決)。E 番号は変えない(他の repo から番号で引用されている)
 - [`references/`](references/) — 調査メモと周辺の設計検討。protocol の仕様ではない
   - bootloader と flash stub の横断調査: [bootloader-survey](references/bootloader-survey.ja.md)(データは [data/bootloader-survey/](references/data/bootloader-survey/))、[bootloader-design-space](references/bootloader-design-space.ja.md)、[unified-bootloader-design](references/unified-bootloader-design.ja.md)(draft)、[v003-bootloader-replacement](references/v003-bootloader-replacement.ja.md)
 - [`tools/`](tools/) — repo の保守用 script([gen_command_tables.py](tools/gen_command_tables.py): コマンド表を CSV から作る / [check_anchors.py](tools/check_anchors.py): 見出しの明示アンカーと、アンカーへのリンクを確かめる)

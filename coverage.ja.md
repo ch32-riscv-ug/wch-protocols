@@ -43,7 +43,7 @@
 
 ## 3. 穴と、次に集める情報(優先順)
 
-各項目の実測は [experiments/LEDGER.ja.md](experiments/LEDGER.ja.md) に ID(`E01`… / `C11`…)として登録し、[experiments/README.ja.md](experiments/README.ja.md) の規則(計画を先に commit、証拠の水準、未測定と合格の区別)に従って実行する。
+各項目は実測して、結論を protocols に書く(未測定と合格を区別し、根拠には測った chip・probe・版・日付を添える)。実測の記録そのものは残さない(oep-bench `docs/management.ja.md`「資料の置き場」)。
 
 **P1 — 要 capture(実機・軽い)**
 

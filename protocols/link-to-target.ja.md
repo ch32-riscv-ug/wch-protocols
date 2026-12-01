@@ -32,7 +32,7 @@ attach/DMI/flash の WCH-Link コマンドは 1 線/2 線で**同一**。配線�
 
 ## 3. RVSWD 2 線の線上フレーム(具体)
 
-status: 形式ごとに違う。**52-bit short 形式**は WCH-LinkE fw 2.22 + X035 / L103 / V203 の線と、複数の実機動作実装で `verified`。**84-bit long 形式**は CH549 Link fw 2.12 → V103 の線と LinkE の接続時の問い合わせで `verified`(target が答えるのは CH549 → V103 だけ)。**bulk burst**(15 + 38N clock)は LinkE 2.22 + X035 / L103 で構造を `verified`。根拠: [2026-09-11 V003/X035](../captures/fixtures/wire-flash-v003-x035-2026-09-11/README.ja.md) / [2026-09-25 L103/V203/V003](../captures/fixtures/wire-linke-p4-2026-09-25/README.ja.md) / [E165](../experiments/e165_linke_x035_v103_wire/README.ja.md)。
+status: 形式ごとに違う。**52-bit short 形式**は WCH-LinkE fw 2.22 + X035 / L103 / V203 の線と、複数の実機動作実装で `verified`。**84-bit long 形式**は CH549 Link fw 2.12 → V103 の線と LinkE の接続時の問い合わせで `verified`(target が答えるのは CH549 → V103 だけ)。**bulk burst**(15 + 38N clock)は LinkE 2.22 + X035 / L103 で構造を `verified`。根拠: [2026-09-11 V003/X035](../captures/fixtures/wire-flash-v003-x035-2026-09-11/README.ja.md) / [2026-09-25 L103/V203/V003](../captures/fixtures/wire-linke-p4-2026-09-25/README.ja.md) / 実測 2026-09-25。
 
 **要点: RVSWD は DMI の address / data / operation / status を運ぶが、線上形式は一つではない。** USB の `DmiOp`(cmd `0x08`)1 件は線上の DMI 1 frame になり、LinkE はその間に自分のアクセスを挟まない(LinkE 2.22 + L103)。一方、どの形式(short / long / burst)で送るか、AttachChip・flash・高速 read の中でどんな DMI 列を流すかは LinkE の firmware が決める。USB の byte 列がそのまま線に出る透過ブリッジではない。
 
@@ -40,7 +40,7 @@ status: 形式ごとに違う。**52-bit short 形式**は WCH-LinkE fw 2.22 + X
 
 ### 信号とアイドル
 
-- 2 線: **SWDIO(data)/ SWCLK(clock)**。無トランザクション時のレベルは **target で違う**。WCH-LinkE fw 2.22 は、X035 では**両方 HIGH**、L103 / V203 では **SWCLK LOW・SWDIO HIGH** で休ませる([E171](../experiments/e171_linke_rvswd_idle_level/README.ja.md))。L103 は両方 HIGH で約 1 ms 置くと link を失う。X035 は frame の間を SWCLK LOW で休ませると接続できない(oep-probe-arduino の実測)。
+- 2 線: **SWDIO(data)/ SWCLK(clock)**。無トランザクション時のレベルは **target で違う**。WCH-LinkE fw 2.22 は、X035 では**両方 HIGH**、L103 / V203 では **SWCLK LOW・SWDIO HIGH** で休ませる(実測 2026-09-30)。L103 は両方 HIGH で約 1 ms 置くと link を失う。X035 は frame の間を SWCLK LOW で休ませると接続できない(oep-probe-arduino の実測)。
 - pin 名は ARM SWD に似るが**別 protocol**(RISC-V Debug 0.13、designer=WCH)。
 
 <a id="rvswd-start"></a>
@@ -57,14 +57,15 @@ status: 形式ごとに違う。**52-bit short 形式**は WCH-LinkE fw 2.22 + X
 - **data は clock が LOW の間だけ変化**させる。
 - **全フィールド MSB first**。
 
-<a id="frame-delimiting"></a>
+- **X035 は host 区間を push-pull で駆動すれば、追加の待ち 0(1 bit 約 190 ns、約 5 MHz 相当)でも DMI の読み書きが全数一致した**(DMSTATUS 1000 回、DMDATA0 の書込みと読出し 200 回)。SWDIO を open-drain と内蔵 pull-up にすると、半周期 300 ns 以下で値が全部 0 になり、上限は半周期 500 ns(約 1 MHz)だった。target 区間は host が出力を止める(X035F8U6、ESP32-P4 の dedicated GPIO、2026-09-22。X035 側の上限は probe 側が先に律速して見えていない)。
 
+<a id="frame-delimiting"></a>
 ### frame の区切り方(実装・解析向け、LinkE 2.22 実測)
 
 clock の空き時間ではなく、START / STOP で区切る。
 
 - START: SWCLK が high(アイドル)の間に SWDIO が立ち下がる。高速区間では立ち下がりの約 160 ns 前、低速区間では high の中ほどに来る。
-- STOP: SWCLK が high の間に SWDIO が立ち上がり、その high が**その前の 16 回の high の中央値の 1.5 倍より長い**。high の長さは、LinkE の STOP が中央値の 3.3〜3.75 倍、OEP の short 形式の STOP が約 2 倍、target が high の間に線を動かす所が 1.2 倍までだった。決まった長さ(2 µs など)で切ると、速い LinkE の STOP の high(1.84〜2.0 µs)を取りこぼし、2 つの frame が 1 つ(170 clock)にまとまる([E173](../experiments/e173_oep_tap_linke_v103_long/README.ja.md)、wireskein ee37142)。
+- STOP: SWCLK が high の間に SWDIO が立ち上がり、その high が**その前の 16 回の high の中央値の 1.5 倍より長い**。high の長さは、LinkE の STOP が中央値の 3.3〜3.75 倍、OEP の short 形式の STOP が約 2 倍、target が high の間に線を動かす所が 1.2 倍までだった。決まった長さ(2 µs など)で切ると、速い LinkE の STOP の high(1.84〜2.0 µs)を取りこぼし、2 つの frame が 1 つ(170 clock)にまとまる(実測 2026-11-06、wireskein ee37142)。
 - read 中は **target も SWCLK の立ち上がりから 0.3 µs 以内に、high の間に SWDIO を変える**。形の上では START/STOP と同じなので、「frame の外の立下りだけを START とする」「後に長い high が続く立上りだけを STOP とする」という状態の区別が要る。
 - 空き時間で区切ると、低速設定の burst が 46 + 14×(3+35) + 7 のように割れ、前後の clock を 1 つ取り込んで read が 54 clock に見える(fixture 付属の `dmi_decode.py` はこの方式で、一部の write を R と表示し、frame を取りこぼす。値は START/STOP 方式と一致する)。WireSkein の decode は START/STOP で切る([captures/README](../captures/README.ja.md)「解析環境」)。
 
@@ -103,12 +104,12 @@ clock の空き時間ではなく、START / STOP で区切る。
 | bit 83 | **host** | **1** | 資料は「Address+Data+Status の even parity」と書き、target の位相に置く。実測は host が出す(下) |
 
 - host 位相(7+32+2+1)→ target 位相(7+32+2)→ host の bit 83 と続き、最後に終端の 1 clock(`0`)。START + 85 clock + STOP。明示の turnaround bit は無い(位相の並びで切り替わる)。
-- **CH549 WCH-Link fw 2.12 → V103 は、すべての DMI をこの形で送る**([E165](../experiments/e165_linke_x035_v103_wire/README.ja.md))。target 位相の番地は host の番地をそのまま返し、write では data も返し、read では読んだ値が載る。status は `00`。**bit 41 と bit 83 は parity として働いていない**: bit 41 は常に `0`、bit 83 は write で `0`、read で `1` だった。
-- **bit 83 は host が出す**(LinkE 2.22 → V103 も write で `0`、read で `1`)。線を放して pull-up の `1` のままにすると、V103 は write を受けない(DMCONTROL の write に status 1、PROGBUF0 は書いても 0 のまま)。host が write で `0`、read で `1` を出すと attach できた(OEP の probe、[E173](../experiments/e173_oep_tap_linke_v103_long/README.ja.md))。
-- **LinkE 2.22 → V103 も、すべての DMI をこの形で送る**([E173](../experiments/e173_oep_tap_linke_v103_long/README.ja.md)、85 clock。最初の 1 個だけ 80 clock で、下の問い合わせと見ている)。
-- **動いている V103 は、short 形式の frame を受けるか、線を放されるか、frame の途中で線が切れると、以降の frame に status 2 を返し続け、電源を切るまで戻らない**([E173](../experiments/e173_oep_tap_linke_v103_long/README.ja.md)、dmactive の立った V103。別の CH32V103R8T6 でも同じ)。V103 に short 形式を送らず、閉じた後も線を駆動したまま保つ。
-- **E173 では、V103 は resumereq の立った DMCONTROL の write とその次の DMSTATUS の read で答えが遅れた**([E173](../experiments/e173_oep_tap_linke_v103_long/README.ja.md) の 11〜21 を読み直した)。LinkE の DetachChip の並び(DMCONTROL ← `0x40000001`、DMSTATUS の read、DMCONTROL ← `0x40000000`)の初めの 2 個で、target が SWDIO を変える点(WireSkein の `answer_delay`、SWCLK の立ち上がりからの周期の数)が、ほかの frame の 0.5〜0.8 から 1 を越え、次の立ち上がりの後になる(14 の最後から 2 個が 1.09 と 1.05、13 の最後の 3 個が 1.37 / 2.1 / 2.15。WireSkein は `late: 1` を付ける)。そのため medium / high(12〜19)では target 位相がずれて読める。14 では 1 clock 遅れた形(0x10 が 0x08 に見える)、13 ではビットが崩れた形(status 2 に見える frame もある)だった。low(11、21)は周期が長く間に合う。3 個目の `0x40000000` では元に戻る。LinkE は DetachChip の答えを使わず、操作は rc 0 で終わる。**同じ V103 と LinkE で、つなぎ直したタップで取り直すと再現しなかった**(target info high 2 回、option get、ch32rv の resume を high / medium で 3 回。どの frame も周期の 1.0 以下で答え、ずれずに読める)。E173 のときの配線などの条件によると見ている。ch32rv の resume(`0x40000001` → DMSTATUS → `0x00000001`)は LinkE 2.22 経由で high / medium / low の各 15 回が通った。
-- **LinkE 2.22 は接続時(AttachChip、約 475 kHz の低速区間)の先頭でこの形の frame を 202 個送る**(L103 / V203 / V003、5 回の接続で 1005/1005 が同一。[E173](../experiments/e173_oep_tap_linke_v103_long/README.ja.md) の V203 の target info でも 202 回の後に short 形式へ移った):
+- **CH549 WCH-Link fw 2.12 → V103 は、すべての DMI をこの形で送る**(実測 2026-09-25)。target 位相の番地は host の番地をそのまま返し、write では data も返し、read では読んだ値が載る。status は `00`。**bit 41 と bit 83 は parity として働いていない**: bit 41 は常に `0`、bit 83 は write で `0`、read で `1` だった。
+- **bit 83 は host が出す**(LinkE 2.22 → V103 も write で `0`、read で `1`)。線を放して pull-up の `1` のままにすると、V103 は write を受けない(DMCONTROL の write に status 1、PROGBUF0 は書いても 0 のまま)。host が write で `0`、read で `1` を出すと attach できた(OEP の probe、実測 2026-11-06)。
+- **LinkE 2.22 → V103 も、すべての DMI をこの形で送る**(実測 2026-11-06、85 clock。最初の 1 個だけ 80 clock で、下の問い合わせと見ている)。
+- **動いている V103 は、short 形式の frame を受けるか、線を放されるか、frame の途中で線が切れると、以降の frame に status 2 を返し続け、電源を切るまで戻らない**(実測 2026-11-06、dmactive の立った V103。別の CH32V103R8T6 でも同じ)。V103 に short 形式を送らず、閉じた後も線を駆動したまま保つ。
+- **E173 では、V103 は resumereq の立った DMCONTROL の write とその次の DMSTATUS の read で答えが遅れた**(実測 2026-11-06 の 11〜21 を読み直した)。LinkE の DetachChip の並び(DMCONTROL ← `0x40000001`、DMSTATUS の read、DMCONTROL ← `0x40000000`)の初めの 2 個で、target が SWDIO を変える点(WireSkein の `answer_delay`、SWCLK の立ち上がりからの周期の数)が、ほかの frame の 0.5〜0.8 から 1 を越え、次の立ち上がりの後になる(14 の最後から 2 個が 1.09 と 1.05、13 の最後の 3 個が 1.37 / 2.1 / 2.15。WireSkein は `late: 1` を付ける)。そのため medium / high(12〜19)では target 位相がずれて読める。14 では 1 clock 遅れた形(0x10 が 0x08 に見える)、13 ではビットが崩れた形(status 2 に見える frame もある)だった。low(11、21)は周期が長く間に合う。3 個目の `0x40000000` では元に戻る。LinkE は DetachChip の答えを使わず、操作は rc 0 で終わる。**同じ V103 と LinkE で、つなぎ直したタップで取り直すと再現しなかった**(target info high 2 回、option get、ch32rv の resume を high / medium で 3 回。どの frame も周期の 1.0 以下で答え、ずれずに読める)。E173 のときの配線などの条件によると見ている。ch32rv の resume(`0x40000001` → DMSTATUS → `0x00000001`)は LinkE 2.22 経由で high / medium / low の各 15 回が通った。
+- **LinkE 2.22 は接続時(AttachChip、約 475 kHz の低速区間)の先頭でこの形の frame を 202 個送る**(L103 / V203 / V003、5 回の接続で 1005/1005 が同一。実測 2026-11-06 の V203 の target info でも 202 回の後に short 形式へ移った):
 
   | 部分 | 1 個目 | 2〜202 個目 |
   |---|---|---|
@@ -128,16 +129,17 @@ clock の空き時間ではなく、START / STOP で区切る。
 
 - **SWIO も運ぶ中身は同じ DMI トランザクション**。minichlink の programmer 抽象は 1 線/2 線とも `WriteReg32(reg_7bit, u32)` / `ReadReg32(reg_7bit, *u32)` = **7bit reg + 32bit data**。
 - 違いは**物理だけ**: RVSWD は clock 線で bit を刻む。SWIO は clock 線が無く、**1 本の line を host が LOW に引くパルスの幅で 0/1 を符号化**する(line は pull-up で HIGH がアイドル)。LinkE 2.22 は 41 パルス(start + addr7 + R/W + data32)と 33 パルス(fast-read)を使い、1 = 約 260 ns、0 = 約 860 ns。
-- **既知の pulse 幅の実装は V003 実機で動作確認済み**。classic ESP32 GPIO16 から attach、DMI read/write、halt、RAM 実行、user flash 全 82 page 書込み、user code 実行、bootloader 再 entry まで成立した([E123〜E131](../experiments/LEDGER.ja.md))。0/1 pulse 幅の**受理限界**と電気条件の限界は未確定。
+- **既知の pulse 幅の実装は V003 実機で動作確認済み**。classic ESP32 GPIO16 から attach、DMI read/write、halt、RAM 実行、user flash 全 82 page 書込み、user code 実行、bootloader 再 entry まで成立した(実測 2026-09-18)。0/1 pulse 幅の**受理限界**と電気条件の限界は未確定。
+
+- **read 位相では、host が線を短く HIGH に駆動して充電する**(minichlink の `R_GLITCH_HIGH` と同じ)。内蔵 pull-up だけの常時 open-drain では、どの係数(8〜12)でも sample 時に線が LOW のままで、全 bit が 0 に読めた。充電を入れると最初の条件で DMCFGR `0x5aa50401`(直前に書いた鍵の読み戻し)、DMSTATUS `0x004c0c82`、DMHARTINFO `0x002120f4` が読めた(classic ESP32 GPIO16 → UIAPduino Pro Micro CH32V003 の PD1、外付け pull-up なし、2026-09-18)。充電の最小幅と、外付け pull-up があれば充電が要らないかは未確認。
 
 <a id="rvswd-open"></a>
-
 ### まだ不明
 
 - (RVSWD)STOP 条件の波形の詳細、トランザクション間のアイドル規則、host 位相 → target 位相の切り替わりの電気的な振る舞い(どちらがいつ線を放すか)。
-- (RVSWD)long と short を選ぶ規則。LinkE は long 形式の問い合わせに V103 が答えればそのまま long 形式を使い、答えなければ short 形式に移ると見ている([E173](../experiments/e173_oep_tap_linke_v103_long/README.ja.md))が、判定の条件は確かめていない。
+- (RVSWD)long と short を選ぶ規則。LinkE は long 形式の問い合わせに V103 が答えればそのまま long 形式を使い、答えなければ short 形式に移ると見ている(実測 2026-11-06)が、判定の条件は確かめていない。
 - (RVSWD)7bit addr が RISC-V 標準 DTM(abits 可変)とどう対応するか。WCH の線上は 7 bit と観測。Swindle は `dmi->address_width = 8U` と宣言し、probe 側の responder は `address as u8` で受けている(`blackmagic_addon/hosted/remote_rv_protocol.c` / `rs_swindle/src/native/rpc_target/mod.rs`)ので、8 bit で上位が未使用なのか、Swindle が余裕を取っているのかは分からない。
-- (SWIO)LOW パルス幅の 0/1 の**許容閾値**、pull-up/open-drain 条件の限界、33 パルスの fast-read 応答の先頭 bit の意味。
+- (SWIO)LOW パルス幅の 0/1 の**許容閾値**、pull-up/open-drain 条件の限界(内蔵 pull-up のみでは read の充電が要る、§3「SWIO 1 線との関係」)、33 パルスの fast-read 応答の先頭 bit の意味。
 
 <a id="why-not-swd"></a>
 
@@ -302,7 +304,7 @@ CH32X315 / V407 / M030 は 1 線(SWIO)で起き、DMI の非標準の番地で 2
 
 ### 速度設定と clock
 
-`0x0c` SetSpeed([pc-to-link](pc-to-link.ja.md) §4)。接続時の区間は設定に関係なく、long 3.04 µs・short 2.1 µs で一定。値は L103 と V203 で測った([E163](../experiments/e163_linke_speed_codes/README.ja.md)。解析は WireSkein の decode の `period_ns` などを読む `captures/tools/linke_speed_table.py`)。
+`0x0c` SetSpeed([pc-to-link](pc-to-link.ja.md) §4)。接続時の区間は設定に関係なく、long 3.04 µs・short 2.1 µs で一定。値は L103 と V203 で測った(実測 2026-09-25。解析は WireSkein の decode の `period_ns` などを読む `captures/tools/linke_speed_table.py`)。
 
 | 設定 | flash 書込み(Program 経路) | 単発の DMI・読出し・burst |
 |---|---|---|

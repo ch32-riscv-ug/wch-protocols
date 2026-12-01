@@ -36,6 +36,7 @@
 |---|---|---|
 | **halt** | DMCONTROL=`0x80000001`(haltreq+dmactive)→ DMSTATUS の all/any-halted を待つ → DMCONTROL=`0x00000001`(haltreq クリア) | verified |
 | **resume** | DMCONTROL=`0x40000001`(resumereq+dmactive)→ DMSTATUS の allrunning / allresumeack を待ち、立たなければ resumereq を書き直す → DMCONTROL=`0x00000001`(resumereq クリア)。**CH32V00x は 1 回の resumereq を取らないことがある**(V006K8U6 + WCH-LinkE で hart が allhalted のまま、2 回目で走る。ch32rv `crates/dmi/src/dm.rs` `87a0f97` の実機)。書込みの直後の ~10ms sleep は probe-rs だけの手順(`single-source`、[pc-to-link](pc-to-link.ja.md#quirks) §11) | verified(resumereq。書き直しは WCH-LinkE + V006) |
+| **reset(ndmreset)** | DMCONTROL=`0x00000003`(ndmreset+dmactive)→ DMCONTROL=`0x00000001` → reset の ack。解除の書込みは読み戻して確かめる(X035 では 4〜12 % の回で読み戻しが合わなかった) | verified(V003: user app へ移ったことを USB の消失 0.249 s で確認、ESP32 の SWIO、2026-09-18。X035F8U6: OEP の ESP32-P4 RVSWD、2026-09-22) |
 | **reset の ack** | DMCONTROL=`0x10000001`(ackhavereset+dmactive)。**CH32V00x の DM は、havereset を ack するまで DMSTATUS の halt / running の bit を reset 時の値のまま固着させる**(V006: 走行中でも `0x004c0382` = halted + havereset、ack の後は `0x00430c82` = allrunning)。soft reset([pc-to-link](pc-to-link.ja.md#cmd-soft-reset))の後は ack → DMSTATUS を読む → halt なら resume、の順で走行を確かめる。V307 は ack なしでも正しい状態を返す | verified(WCH-LinkE、V006 / V307、ch32rv の実機、2026-09-16) |
 | **read_reg**(GPR/CSR/PC) | DMDATA0=0 → DMCOMMAND=`0x00220000 \| regno`(GPR=`0x1000+n`, PC=dpc=`0x7b1`)→ ABSTRACTCS busy 待ち → DMDATA0 読み | verified |
 | **write_reg** | DMDATA0=value → DMCOMMAND=`0x00230000 \| regno` → busy 待ち | verified |
@@ -44,7 +45,11 @@
 | **write_mem32** | PROGBUF0=`0x0072a023`(`sw x7,0(x5)`)・PROGBUF1=`0x00100073`(`ebreak`)→ DMDATA0=addr → cmderr クリア → DMCOMMAND=`0x00231005`(x5←data0)→ 待ち → DMDATA0=data → cmderr クリア → DMCOMMAND=`0x00271007`(x7←data0 + postexec で `sw`)→ 待ち | verified |
 | **write_mem16** | write_mem32 と同手順で PROGBUF0 のみ `0x00729023`(`sh x7,0(x5)`)。**V103 の標準 flash に必須**(16bit store ごとに FLASH controller が latch。`sw` では不可)→ [pc-to-link.ja.md](pc-to-link.ja.md) §6 | verified |
 
+- **X035 は ndmreset の後、hart が reset vector に止まり続けることがある**(X035F8U6、ESP32-P4 の OEP probe、2026-09-22。3〜5 %、550 回)。DMSTATUS は running を返し、CSR と周辺の register は reset 値のまま、1 命令も実行していない。halt すると dpc=0 が読めるので、「halt できた」は走った証拠にならない。**証拠は dpc ≠ 0**。解くには haltreq → resumereq(15/15)。DMCONTROL の書き順を変えても 0 にはならない(haltreq を保ったまま reset した場合 1.3 %、再 attach なし 7.8 %)。resethaltreq(DMCONTROL bit 3/2)は X035 では効かない。
+- **reset から halt を経て resume で走らせた X035 は、約 4 割の回で命令は実行するが SysTick の割り込みが届かない**(dpc は loop() の中を指し、mstatus は `0x88`)。次の halt → resume で正常に戻る。したがって「PC が flash を指す」も、user code が正常に走っている証拠にはならない。強い順に UART などの外からの観測、次に PC sample と resume(2026-09-22)。
+
 - **DMABSTRACTCS**: busy=bit12、cmderr=bits[10:8]。cmderr は書き戻すとクリアされる。
+- **X035 では program buffer(`lw` + `ebreak`)1 回の実行は 17〜18 µs(最大 35 µs)で終わる**。DMI 1 回が約 10 µs の速さなら、abstractauto の連続読みで word ごとの ABSTRACTCS の poll を省いても、63,488 B の CRC は 3 方式・3 回とも一致した(0.146 s、X035F8U6、ESP32-P4 の RVSWD、2026-09-22)。flash の末尾を越える先読み(`0x0800F800`)は cmderr 3 を残すので、最後に cmderr を確かめてから消す。DMI の parity は 1 bit で、化けた値の半分を通すので、読み書きの正否は CRC や読み戻しで判定する。
 - **DMSTATUS**: allrunning=bit11 / anyrunning=bit10 / allhalted=bit9 / anyhalted=bit8。
 - **RV32E の GPR は x0-x15 だけ**(CH32V003、misa の E = bit4 が立つ。misa `0x40800014`): abstract register access で x16-x31(regno `0x1010`〜`0x101f`)を読むと cmderr になる。GPR を一括で読む host は misa を見て x0-x15 に絞る。verified(WCH-LinkE、V003、ch32rv の実機、2026-09-01)
 - **DMCOMMAND(abstract register access)の読み方**: `0x0027xxxx`=transfer+postexec、`0x0023xxxx`=write(transfer, write bit)、`0x0022xxxx`=read(transfer)。下位 16bit が regno(GPR=`0x1000+n`: x5=`0x1005`, x6=`0x1006`, x7=`0x1007`)。read_mem/write_mem は「addr/data を DMDATA0 経由で x5/x7 に載せ、progbuf の lw/sw/sh を postexec」で成立する。
