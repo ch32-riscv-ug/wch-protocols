@@ -1,1 +1,0 @@
--DBANNER_GIT=\"clean\"
