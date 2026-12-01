@@ -64,6 +64,21 @@ factory ISP が入っている information block は、**多くの系列でユ�
 4. EVT の注記「BOOT FLASH は user code から消去できない」は **BootAsUser(BOOT 領域に置いたコードがデータ領域として使えない)の文脈**。**`BOOT_MODEKEYR` を解錠すれば user code から BOOT 領域を erase / program できる**(V003 で実証: [`ch32_user_bootloader_flasher`](https://github.com/monte-monte/ch32_user_bootloader_flasher) は `KEYR` + `BOOT_MODEKEYR` + `MODEKEYR` の 3 組を解錠したあと、通常の fast `PAGE_ER` / `PAGE_PG`(64 B)を `0x1FFFF000` に対して実行する)。→ **BL の自己更新は「app 側 updater」の形で可能**。同ツールは書く前に **user flash 末尾 `0x08003800` に 1,920 B の backup** を取り、失敗時に復元する。V00X / X035 / X315 も同じレジスタを持つが未検証。
 5. **上書きすると factory ISP は失われる**。戻すには `0x1FFFF000` に元の Boot code を焼き直す(WCH の配布物か GitHub 上の dump)。
 
+<a id="boot-area-write-paths"></a>
+
+### どの経路で BOOT 領域に書けるか(実機、2026-12-01)
+
+debug probe(WCH-Link・OEP の probe)の DM から FLASH controller を叩き、`FLASH_KEYR`・`FLASH_BOOT_MODEKEYR`・`FLASH_MODEKEYR` の鍵を外してから page 消去と書き込みをした(ch32rv の `flash`。16 B を書いて読み戻し、保存した工場の像に戻して一致を確認)。
+
+| family | 結果 |
+|---|---|
+| V003、V006、X035、L103 | **書ける**(fast page の消去と書き込みのまま。OEP と WCH-LinkE の両方) |
+| V103 | **書ける**。前半 `0x1FFFF000` 2 KB と後半 `0x1FFFF900` 1,792 B のどちらも。ただし **fast page 書き込み(128 B、16 B ずつ BUFLOAD、毎回 V103 の commit)が要る**。code flash で使う標準の halfword 書き込みは、消去は効くのに書き込みが効かず、page が `0xFF` のまま残った |
+| V20x、V307、V407、X315、H417 | **書けない**。page 消去は何も変えず(BOOT 領域はそのまま)、続く fast program は WRBSY のまま終わらない。`BOOT_MODEKEYR` の鍵ではこの 28 KB の BOOT 領域は開かない |
+| V205 | `0x1FFF8000` を DM で読むと fault(BOOT 領域の場所が違うか、読めない) |
+
+ほかの経路: 工場の ISP の Program は code flash の先頭からの offset で書き、BOOT 領域に届かない(しかも BOOT 領域で走っている)。rv003usb の HID bootloader も BOOT 領域で走っている。アプリ自身が鍵を外して書く方法(上の 4. の ch32_user_bootloader_flasher、ArduinoCore-CH32RV の BlInstall)は V003 で動く。
+
 <a id="boot-mode-switch"></a>
 
 ### boot mode の切替レジスタ(BOOT 領域 ↔ user 領域)
