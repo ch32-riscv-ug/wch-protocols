@@ -38,7 +38,8 @@ IAP 起動直後の判定。`UPGRADE_MODE` で command 方式 / IO 方式を選�
     else → IAP に留まる
 ```
 
-- `FLASH_Base` の先頭 word が `0xFFFFFFFF`(APP 未書込)なら常に IAP。
+- 世代 B の「APP 未書込」の比較値は family の消去後の読み出し値: V20x / V307 / V407 / X315 / H417 の EVT は `*(u32*)FLASH_Base != 0xe339e339`、V205 / X035 / L103 / M030 は `!= 0xFFFFFFFF`(V003 / V00X も `0xFFFFFFFF`)。値は RM の明文と実機の debug 読みの両方と一致する([pc-to-link §6](pc-to-link.ja.md#flash-controller))。上のコードの `0xFFFFFFFF` は A 系統の family での値。(EVT 転記、attested)
+- `FLASH_Base` の先頭 word が消去後の値(APP 未書込)なら常に IAP。
 - `CheckNum = 0x5AA55AA5`。`CalAddr` は **user flash 最終 page の最後の word**(下表)。APP はこの page を使わないこと。
 - IO 方式の pin: **PA0**(V4 系・V103、13 例)、**PC0**(V003 / V00X)、**PB4**(M030)。10 回読んで 7 回以上 LOW なら APP。
 - **APP から IAP へ戻る**: APP が `CMD_JUMP_IAP`(`0x84`)を受けたら、世代 A は `CalAddr` の page を消去、世代 B は `CalAddr` の page を読み出し・当該 word だけ CheckNum に差し替えて再書込(`Program_Buf_Modify` → erase → fast program)。その後 APP 側が `NVIC_SystemReset()`。
@@ -77,6 +78,8 @@ IAP 起動直後の判定。`UPGRADE_MODE` で command 方式 / IO 方式を選�
   - **HID**(`1A86:FE17`、interface class 3、interrupt、vendor 定義の report 64 B・report ID なし): **V205 / V407 / L103 / H417 の EVT の既定**。`usb_inf.h` の `DEF_USB_IAP_MODE`(`_VENDOR` 0 / `_HID` 1)で切り替える(この 5 series の EVT が持つ。X315 だけ既定が vendor)。
   - どちらでもコマンドと応答のバイト列は §3.3 と同じ。HID では応答も 64 B の report 全体で返る(`00 status` の後は 0)。置き場・極性・UART sync は世代 B(§0)のまま。
 - **`1A86:55E0` は factory ISP と PID が同じで、CH32X035 の factory ISP は VID も同じ `1a86:55e0`**(BTVER 2.60 で実測。[pc-to-device-isp.ja.md](pc-to-device-isp.ja.md) §1)。VID では区別できないので、正体判定は必ず protocol で行う(factory ISP は `0xA1` Identify に答える。WCH-Link の IAP mode `4348:55e0` も同じ問題を持つ)。
+- `CalAddr` は **Code FLASH 総容量の最終 word**(零等待領域の末尾ではない)。V20x 224 KB → `0x08037FFC`、V307 480 KB → `0x08077FFC`、V407 992 KB → `0x080F7FFC`。例外は 3 つ: V00X は全品種の最小 16 KB の末尾、**X315 は V20x と同じ `0x08037FFC`**(総容量 480 KB の途中。範囲内なので動く)、H417 は 480 KB 品種の末尾(960 KB 品種では途中)。(EVT 転記、attested)
+- IAP 側の linker script で BL のサイズを実際に縛っているのは 13 project 中 5 つだけ(V003 1,920 B / V00X 3,328 B / V205 20 KB / V407 20 KB / H417-V3F 24 KB)。X315 と H417-V5F の `.ld` は series 既定と同じ値で、残りの 6 つには `.ld` が無い。EVT の IAP はサイズを超えてもビルドが通る。(EVT 転記、attested)
 - UART は **8N1、フロー制御なし**。世代 A は `BRR` 直書きなので**システムクロックを変えると baud がずれる**(24 MHz HSI 前提)。
 
 <a id="frames"></a>
@@ -175,9 +178,12 @@ WCHMcuIAP(V1.50 以降)は `.hex` / `.bin` 両対応、UART 既定 460800(変更
 
 | 例 | transport | 形式 | 配置 |
 |---|---|---|---|
-| **HOST_IAP**(V103/V20x/V205/V307/V407/X035/X315/L103/M030/H417) | target が **USB host** になり USB メモリを読む | ルートの **`/APP.BIN`** を読み `0x08006000` へ書き、flag を書いて APP へ(FAT12/16/32) | PC 不要の現場更新 |
-| **ETH_IAP**(V20x/V307) | TCP **port 1000**(WCHNET) | file header `{ "WCHNET\0\0"(8B), fileLen(u32) = bin + 512, checkSum(u32) }` + 512 B info + bin。**BIM 40 KB @`0x08000000` / USER 108 KB @`0x0800A000` / BACKUP 108 KB @`0x08025000` / flag @`0x0803FF00`**、`IMAGE_FLAG_UPDATE = 0x57434820`("WCH ")。BACKUP に受けてから USER へ copy(A/B 型) | 遠隔更新。手順書は「WCHNET IAP Upgrade Solution Tutorial」 |
+| **HOST_IAP**(V103/V20x/V205/V307/V407/X035/X315/L103/M030/H417) | target が **USB host** になり USB メモリを読む | ルートの **`/APP.BIN`** を読み **series の APP 先頭**へ書き(下)、flag を書いて APP へ(FAT12/16/32) | PC 不要の現場更新 |
+| **ETH_IAP**(V20x/V307) | TCP **port 1000**(WCHNET) | file header `{ "WCHNET\0\0"(8B), fileLen(u32) = bin + 512, checkSum(u32) }` + 512 B info + bin。**V20x: BIM 40 KB / USER 44 KB @`0x0800A000` / BACKUP 44 KB @`0x08015000` / flag @`0x0801FF00`(計 128 KB)。V307: BIM 40 KB / USER 108 KB @`0x0800A000` / BACKUP 108 KB @`0x08025000` / flag @`0x0803FF00`(計 256 KB)**、`IMAGE_FLAG_UPDATE = 0x57434820`("WCH "、両者共通)。BACKUP に受けてから USER へ copy(A/B 型) | 遠隔更新。手順書は「WCHNET IAP Upgrade Solution Tutorial」 |
 | **BLE OTA**(V20x `OnlyUpdateApp_IAP` / `BackupUpgrade_IAP`) | BLE GATT(OTAprofile) | **同じ `0x80..0x84`**(`0x84` は **CMD_IAP_INFO**)。`IMAGE_IAP` 16 KB @`0x08000000` / `IMAGE_A` 240 KB @`0x08004000` / OTA flag @`0x08077000`。erase は `{cmd, len, addr(2), block_num(2)}`、block 4 KB / page 256、`IAP_LEN=247` | Backup 型は A/B 2 image |
+
+- **HOST_IAP の BL 予約は UART/USB IAP より大きい**(USB host stack のぶん)。APP 先頭: V103 / V20x `0x08005000`、V307 / X035 `0x08006000`、V205 / V407 / X315 / L103 / M030 `0x08008000`、H417 `0x0800C000`。image は 13 project すべて `/APP.BIN`。APP の検査は `CalAddr` ではなく、APP 先頭の直下の 256 B(`DEF_VERIFY_CODE_START_ADDR`〜`_END_ADDR`、使うのは 16 B)で行う。EVT の誤り 2 件: X035 は verify 領域が `0x08007F00`–`0x08008000` で APP(`0x08006000`〜)の内側に食い込む。V20x は同梱 APP の `Link.ld` が `ORIGIN = 0x00000000, LENGTH = 32K` で、BL の書き込み先 `0x08005000` と合わない。(EVT 転記、attested)
+- BLE OTA の `BackupUpgrade_IAP` は IAP 16 KB + IMAGE_A 216 KB + IMAGE_B 216 KB = 448 KB で、OTA_DATAFLASH は `0x08077000`(476 KB)。`OnlyUpdateApp_IAP` も同じ `0x08077000` を使う。どちらも CH32V20x の Code FLASH 224 KB を超える番地で、480 KB の V307 級向けの定義(`ota.h` は 2018/12/14 付)。V20x ではそのままでは動かない。(EVT 転記、attested)
 
 → 「WCH の IAP コマンド体系(`0x80..0x84`)は transport を替えて再利用されている」。自作 BL でこの体系を踏襲すれば、WCHMcuIAP 互換の host が流用できる可能性がある(要 capture)。
 
@@ -199,4 +205,4 @@ WCHMcuIAP(V1.50 以降)は `.hex` / `.bin` 両対応、UART 既定 460800(変更
 - factory ISP との区別・`55E0` の衝突: [pc-to-device-isp.ja.md](pc-to-device-isp.ja.md)
 - BOOT 領域(世代 A の置き場)・boot mode 切替レジスタ・BootAsUser: [custom-bootloader.ja.md](custom-bootloader.ja.md) §2a
 - USART printf / SDI print(print 側): [serial-and-print.ja.md](serial-and-print.ja.md)
-- 自作 BL の設計空間: [../references/bootloader-design-space.ja.md](../references/bootloader-design-space.ja.md)
+- BL への entry の方式: [custom-bootloader.ja.md](custom-bootloader.ja.md#entry-methods) §4

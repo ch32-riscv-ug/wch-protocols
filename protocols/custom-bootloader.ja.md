@@ -23,8 +23,8 @@
 |---|---|---|---|---|---|
 | WCH 公式 EVT `USART_IAP` | V003/V00X、UART | **BOOT 領域常駐**(1,920 / 3,328 B)、APP は `0x08000000` 全域 | WCHMcuIAP | C | 全消去 → program → verify → CheckNum 書込。→ [wch-iap.ja.md](wch-iap.ja.md) 世代 A |
 | WCH 公式 EVT `UART_USB_IAP` / `USB_UART` | V103 / V20x / V205 / V307 / V407 / X035 / X315 / L103 / M030 / H417 | user flash 先頭 20 KB(H417 24 KB)、APP `0x08005000`(H417 `0x08006000`) | WCHMcuIAP | C | UART 460800 + USB `1A86:55E0`(V103 は `4348:55E0`・57600)。→ [wch-iap.ja.md](wch-iap.ja.md) 世代 B / C |
-| WCH 公式 EVT `ETH_IAP` | V20x/V307 Ethernet | BIM 40 KB / USER 108 KB @`0x0800A000` / BACKUP 108 KB @`0x08025000`(A/B) | TCP 1000、`WCHNET` header | C | network IAP。→ [wch-iap.ja.md](wch-iap.ja.md) §6。製品には認証・rollback 追加要 |
-| WCH 公式 EVT `HOST_IAP` | V103〜H417 の USB host | target が USB メモリの **`/APP.BIN`** を読み `0x08006000` へ | PC 不要 | C | 現場更新。→ [wch-iap.ja.md](wch-iap.ja.md) §6。媒体 image の真正性確認は別途 |
+| WCH 公式 EVT `ETH_IAP` | V20x/V307 Ethernet | V20x: BIM 40 KB / USER・BACKUP 各 44 KB @`0x0800A000` / `0x08015000`、V307: 各 108 KB @`0x0800A000` / `0x08025000`(A/B) | TCP 1000、`WCHNET` header | C | network IAP。→ [wch-iap.ja.md](wch-iap.ja.md) §6。製品には認証・rollback 追加要 |
+| WCH 公式 EVT `HOST_IAP` | V103〜H417 の USB host | target が USB メモリの **`/APP.BIN`** を読み series の APP 先頭(`0x08005000`〜`0x0800C000`、[wch-iap §6](wch-iap.ja.md#derived-iap))へ | PC 不要 | C | 現場更新。→ [wch-iap.ja.md](wch-iap.ja.md) §6。媒体 image の真正性確認は別途 |
 | [rv003usb bootloader](https://github.com/cnlohr/rv003usb/tree/master/bootloader) | V003、GPIO **software USB** low-speed **HID** | **1,916 B + 4 B(secret)= 1,920 B の BOOT 領域**。scratchpad は RAM `0x20000100` | minichlink(`-c 0x1209b003`) | C | **driver 不要**。`1209:B003`(UIAPduino fork は `B803`)。timeout(75 ms 単位。**upstream 既定 67 ≈ 5 s**、UIAPduino fork は 7 ≈ 0.5 s)/ button / host 検出。**protocol は §2b**。自己更新はしない(→ `ch32_user_bootloader_flasher`) |
 | `rv003usb/bootloader_v006` | V006 系、software USB | V00X 向け別実装 | minichlink | C | 旧 V003 版と別。README 整備途上 |
 | [ch32fun `examples_usb/bootloader`](https://github.com/cnlohr/ch32fun/tree/master/examples_usb/bootloader) | X035/CH5xx(V20x/V30x は stub 追加で可、V103 は BOOT 2 分割のため不可)、**hardware USB(USBFS)** | **BOOT 領域 3,328 B**(X035)。scratchpad **6,144 + 128 B**(RAM) | minichlink | C | rv003usb BL の移植。`1209:B003`、feature report `0xA8`(7 B)/`0xAA`(127 B)/`0xAB..0xB0`(〜6,272 B)。**同じ scratchpad protocol(§2b)**。非破壊書込、任意番地 read、`funRebootToBootloader` |
@@ -83,7 +83,7 @@ RCC->RSTSCKR |= 0x1000000;        // reset flag クリア(RMVF)
 PFIC->CFGR = 0xBEEF0080;          // system reset(key 付き)
 ```
 
-- **起動元の選択方式は系列で 2 系統**: V103 / V2x / V3x / L103 / V407 は **BOOT0/BOOT1 ピン**、**V003 / V00X は上記レジスタによるソフトウェア選択のみ**(BOOT ピン無し)。X033 / X035 は電源投入時の PC17 = High でも BOOT 領域から起動し、X305 / X315 は option byte `START_MD` で電源投入時の起動元が決まる。→ [pc-to-device-isp.ja.md](pc-to-device-isp.ja.md) §1 の表。通常はappの協力が必要だが、debug接続できる場合は例外がある。V003実機ではSWIOからRAMへ処理を注入し、DPC設定後にresumeしてCPU自身にBOOT_MODE設定とsoftware resetを実行させると、UIAP bootloaderへ入れる（UIAPduino Pro Micro V1.4、2026-09-18、2/2）。ただしUIAP bootloaderは起動直後に`RCC_RSTSCKR`のPINRSTF（bit 26）を調べ、立っていなければapplicationへ戻る（BOOT領域の逆アセンブル `0x1ffff0ec`〜`0x1ffff0fa`、2026-09-22）。applicationがRMVFでflagを消した後は、NRST pulse → payloadの順で入れる（NRSTなしでは`0000:0002`のまま）。app実行中からpayloadをresumeするときは、先に`mstatus=0`を書く（appの割込みがpayloadと同じRAMを書き、`mcause=2`で落ちる）。一方、halt中のdebug abstract commandによる同じregister writeでは起動しなかった（2026-09-18）。debug接続が無い製品では、[../references/bootloader-design-space.ja.md](../references/bootloader-design-space.ja.md) §1 のentry設計(窓・RAM magic・reset原因)が必要になる。
+- **起動元の選択方式は系列で 2 系統**: V103 / V2x / V3x / L103 / V407 は **BOOT0/BOOT1 ピン**、**V003 / V00X は上記レジスタによるソフトウェア選択のみ**(BOOT ピン無し)。X033 / X035 は電源投入時の PC17 = High でも BOOT 領域から起動し、X305 / X315 は option byte `START_MD` で電源投入時の起動元が決まる。→ [pc-to-device-isp.ja.md](pc-to-device-isp.ja.md) §1 の表。通常はappの協力が必要だが、debug接続できる場合は例外がある。V003実機ではSWIOからRAMへ処理を注入し、DPC設定後にresumeしてCPU自身にBOOT_MODE設定、PD4の出力LOW、`PFIC_CFGR = 0xBEEF0080`を実行させると、app も外部 reset 線も使わずに UIAPduino の bootloader `1209:b803` が 1.1〜1.3 s で現れる（UIAPduino Pro Micro V1.4、classic ESP32 GPIO16 → PD1、2026-09-18、2/2）。ただしUIAP bootloaderは起動直後に`RCC_RSTSCKR`のPINRSTF（bit 26）を調べ、立っていなければapplicationへ戻る（BOOT領域の逆アセンブル `0x1ffff0ec`〜`0x1ffff0fa`、2026-09-22）。applicationがRMVFでflagを消した後は、NRST pulse → payloadの順で入れる（NRSTなしでは`0000:0002`のまま）。app実行中からpayloadをresumeするときは、先に`mstatus=0`を書く（appの割込みがpayloadと同じRAMを書き、`mcause=2`で落ちる）。一方、halt中のdebug abstract commandによる同じregister writeでは起動しなかった（2026-09-18）。**user 側へ起動させるときは BOOT_MODE bit14 を明示的に 0 にしてから software reset する**。reset するだけでは、前の BOOT の状態によって結果が変わった（2026-09-18）。debug の線が無い製品では、§4 の [entry 方式](#entry-methods)が要る。
 - **BL 側の「留まるか」判定に reset 原因を使う**: rv003usb BL は `RCC->RSTSCKR & (1<<26)`(power-on reset)でのみ BL に留まり、それ以外は即 user code。`SOFT_REBOOT_TO_BOOTLOADER` を有効にすると `RSTSCKR == 0x10000000`(software reset のみ)を「app からの要求」と解釈する。
 - minichlink は **`FLASH_STATR` bit13 で「いま BOOT 領域で走っているか」**を判定する(`B003DetermineIfInBoot`)。
 - V003 で BOOT 領域から起動させるには option byte 側の設定も要る(rv003usb `configurebootloader`: `OBKEYR`/`KEYR`/`MODEKEYR` 解錠 → `OPTER` → 再書込)。**出荷状態の多くは BOOT 起動になっている**が、要確認。
@@ -147,15 +147,16 @@ report:  [ID] [AA 00 00 00] [stub code …] [args …] [data …] … [CD AB 34 
 | `byte/half/word_wise_read_blob` | `@52` addr, `@56` len → 結果 `@60..` | 任意番地 read(整列で使い分け) |
 | `byte/half/word_wise_write_blob` | `@52` addr, `@56` len, `@60..` data | RAM / 周辺レジスタ write(flash は下記) |
 | `write64_flash` | `@52` addr, `@56` `0x4002200C`(STATR), `@60..` 64 B | V003 の 64 B fast program(host が事前に `CTLR = FTPG`, `FTPG\|BUFRST` を write) |
-| `write_block_bin` / `_v20x_v30x` | `@76` addr, `@80` STATR, `@84` `sector_size \| len<<16`, 以後 data | page ループの program(割込み禁止版)。V20x/V30x 用は BUSY/WRBUSY 待ちが違う |
-| `erase_block_bin` | addr, STATR, `sector_size \| len<<16` | page erase ループ |
+| `write_block_bin` / `_v20x_v30x` | `@108` addr, `@112` STATR, `@116` `sector_size \| len<<16`, `@120..` data | page ループの program(割込み禁止版)。V20x/V30x 用は BUSY/WRBUSY 待ちが違う |
+| `erase_block_bin` | `@56` addr, `@60` STATR, `@64` `sector_size \| len<<16` | page erase ループ |
 | `run_app_blob`(V003) | — | **BOOT 領域末尾の secret(`0x1FFFF77C`)から `boot_usercode` の位置を読んで jump**。無ければ §2a の切替シーケンスを直接実行 |
 | `run_app_new_blob`(HW USB) | — | `lw a3,-4(a0); jr a3` — scratchpad 直前に置かれた `boot_usercode_address` へ jump |
 | ch5xx 系 stubs | — | CH5xx の flash controller(`0x40001800`)用 |
+- 引数の offset は stub の逆アセンブルで確定した(`write_block` は `addi x14,x10,108`、`erase_block` は `addi x14,x10,56`)。`pgm-b003fun.c` のコメントの `@76/@80/@84` と attic の `write_block.asm` の `scratchpad + 88` は古く、誤り。report ID は `0xAA + pad_size/1024`、pad_size は 128 / 1152 / 2176 / 3200 / 4096 / 5248 / 6272 の 7 段。stub の大きさは `run_app_new` 8 B / `halt_wait` 10 B / `write64_flash` と `*_wise_read/write` 各 48 B / `erase_block` 52 B / `write_block`(2 版)各 104 B / `run_app` 120 B / ch5xx 系 26〜388 B。b003 系の stub 47 本(inline hex 15、生成 header 15、asm 17)は **すべて x0–x15 だけを使う**ので RV32EC でも動く。`stubs/b003/Makefile` は `-march=rv32imac_zicsr` でビルドするので、この制約は手書きの規律で守られている。(逆アセンブル、2026-09-06、verified)
 
 - **chip 判別**は stub の read で行う。順に `0x40001041`(0 でなければ CH5xx)→ `0x1FFFF7C4` を読み、`0xFFFFFFFF` / `0xE339E339`(消去値)なら `0x1FFFF704` を読み直して上位 12 bit で V002/V004/V005/V006/V007・X033/X035・L103・V20x/V30x・V317・CH643 を見分け、0 なら `0x1FFFF884` を読んで V103、それ以外は V003 とする(minichlink `pgm-b003fun.c` [b28d285](https://github.com/cnlohr/ch32fun/blob/b28d285460ce052a179dba8f4a22c6f73ff8e328/minichlink/pgm-b003fun.c#L721-L783))。chip id の番地は **V003 = `0x1FFFF7C4`、V103 = `0x1FFFF884`、M030 = `0x1FFFF384`、ほか(V002/V004/V005/V006/V007、V20x/V30x、X035、L103、H41x など)= `0x1FFFF704`**(実機での照合は [pc-to-link](pc-to-link.ja.md#chip-id-vs-memory)、型番ごとの番地は ch32-device-data の [`index/device_ids.csv`](https://github.com/ch32-riscv-ug/ch32-device-data/blob/main/index/device_ids.csv) の `id_addr` 列)。読出保護は `FLASH_OBR`(`0x4002201C` bit1)と `FLASH_WPR`(`0x40022020`)で判定。
 - **app から BL へ戻す hook**(rv003usb demo、PID `D003`): app の HID に feature report **`FD 12 34 AA BB CC DD`**(ID `0xFD`)を送ると app が §2a のシーケンスで BL へ再起動する。minichlink は `B003` が無ければ `D003` を探してこれを送る。
-- rv003usb BL の flash 配置: `FLASH LENGTH = 1916`、`SECRET @0x77C LENGTH 4`(`boot_usercode` の offset を XOR で保存)。**GPIO pin や機能の組合せでサイズが 1,920 B を超える**ため、timeout / button / host 検出は択一に近い。
+- rv003usb BL の flash 配置: `FLASH LENGTH = 1916`、`SECRET @0x77C LENGTH 4`(`boot_usercode` の offset を XOR で保存)。rv003usb BL の `.text` の実測(`-Os -flto -march=rv32ec -mabi=ilp32e`、xPack gcc 14.3.0、2026-09-06、verified): 全機能を外すと 1,896 B(1,916 B まで残り 20 B)。足す量は TIMEOUT_USB 0 で +4、TIMEOUT_PWR 7 / BTN / KEEP_PORT_CFG で各 +8、BTN+SOFT_REBOOT で +20(ちょうど 1,916 B)。**機能の量は足し算にならない**: PWR + USB0(UIAPduino fork の既定)は単体の和 12 B に対して +28 B で 1,924 B になる。compiler の版でも動き、gcc 8.2.0 / 14.3.0 は 1,924 B、WCH gcc 15.2.0 は 1,928 B。ch32fun は fork の submodule ではなく cnlohr HEAD で測ったので、絶対値は出荷品と一致しない(差分は同じ条件どうしの比較)。
 
 <a id="transport-comparison"></a>
 
@@ -182,6 +183,16 @@ report:  [ID] [AA 00 00 00] [stub code …] [args …] [data …] … [CD AB 34 
 - **CRC**(破損検出、例 CRC16/CRC32)と **署名**(作成元確認)は役割が別。
 - **更新失敗対策**: bootloader 常駐 / A/B slot / download slot からの copy / trial boot / watchdog / app の `confirm()`。
 - **boot entry**: button / double reset / RAM magic / application command / 無効 image 検出 / BOOT pin / option byte。
+
+<a id="entry-methods"></a>
+| 方式 | 仕組み | app の協力 | 部品 | 実装事例 |
+|---|---|---|---|---|
+| A. BL が毎回先に走る + 待ち時間 | reset で必ず BL が走り、N ms 何も来なければ app へ | 不要 | 不要 | rv003usb(upstream 既定 ≈5 s、UIAPduino fork ≈0.5 s)、tinyboot |
+| A'. host が居るか見て待ちを短くする | USB host が居なければすぐ app、居れば待つ | 不要 | 不要 | rv003usb の host 検出 |
+| B. button / BOOT pin | 押しながら reset | 不要 | GPIO + button | WCH IAP の IO 方式、rv003usb の BTN。BOOT ピンの有無は §2a |
+| C. reset の 2 回押し | 1 回目で RAM に magic を置き、短い間に 2 回目が来たら留まる | 不要 | reset button | wch-uf2 |
+| D. app からの reboot-to-BL | app が RAM の magic か flash の flag を書いて software reset し、BL がそれを見て留まる | 要(hook) | 不要 | ch32fun `funRebootToBootloader`、WCH IAP の `CheckNum@CalAddr`、rv003usb demo の feature report `FD`、Arduino の 1200 baud touch(CDC) |
+
 - **user-flash bootloader** は bootloader 領域 + metadata + APP offset のぶん app 容量が減る。
 - **app への jump 時**: vector table/interrupt・clock・USB pull-up・peripheral・stack・`.data/.bss` の状態。
 - **識別情報**: USB=VID/PID・serial・DFU alt setting・UF2 family ID / UART=port・node ID。
@@ -202,4 +213,3 @@ report:  [ID] [AA 00 00 00] [stub code …] [args …] [data …] … [CD AB 34 
 
 - WCH IAP(UART 実測済み): [serial-and-print.ja.md](serial-and-print.ja.md) §1
 - factory ISP との区別: [pc-to-device-isp.ja.md](pc-to-device-isp.ja.md)
-- **自分で BL を設計するときの設計空間**(entry 方式・能力・chip 別制約・BL↔Core↔host 契約・内蔵ライタ MCU): [../references/bootloader-design-space.ja.md](../references/bootloader-design-space.ja.md)

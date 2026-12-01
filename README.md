@@ -76,7 +76,6 @@ target(チップ)に到達する経路は 4 つあり、通る層が違う。詳
   3. 実機で何も測っていない: 出典の数で `attested` / `single-source` / `conflict` / `todo`。
 - 根拠の種類は `evidence` 列に書く: `usb-capture` / `wire-capture` / `hw-log` / `adc` / `impl-agree` / `source` / `binary`。source や binary を読んだだけのものは `verified` にしない。
 - 範囲の外(別の fw、別の chip)へは status を広げない。範囲ごとに行を分ける。
-- `references/data/bootloader-survey/` の CSV の `confidence` 列は、まだこの語彙に揃えていない(そこでの `verified` は「binary / source を機械的に照合した」の意味)。
 
 各ドキュメントの**実装可否判定と、穴・次に集める情報**は [coverage.ja.md](coverage.ja.md)。
 
@@ -86,8 +85,6 @@ target(チップ)に到達する経路は 4 つあり、通る層が違う。詳
 - [`guides/`](guides/) — 全体を説明するガイド(初心者向け [overview.ja.md](guides/overview.ja.md) / 上級者向け [advanced.ja.md](guides/advanced.ja.md))
 - [`coverage.ja.md`](coverage.ja.md) — 文書ごとの実装可否と、残っている問い
 - [`captures/`](captures/) — 仕様の根拠にした capture(USB / 線)と解析 script([captures/README.ja.md](captures/README.ja.md))
-- [`references/`](references/) — 調査メモと周辺の設計検討。protocol の仕様ではない
-  - bootloader と flash stub の横断調査: [bootloader-survey](references/bootloader-survey.ja.md)(データは [data/bootloader-survey/](references/data/bootloader-survey/))、[bootloader-design-space](references/bootloader-design-space.ja.md)、[unified-bootloader-design](references/unified-bootloader-design.ja.md)(draft)、[v003-bootloader-replacement](references/v003-bootloader-replacement.ja.md)
 - [`tools/`](tools/) — repo の保守用 script([gen_command_tables.py](tools/gen_command_tables.py): コマンド表を CSV から作る / [check_anchors.py](tools/check_anchors.py): 見出しの明示アンカーと、アンカーへのリンクを確かめる)
 - [`CHANGELOG.md`](CHANGELOG.md) — 版ごとの変更
 

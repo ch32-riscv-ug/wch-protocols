@@ -131,6 +131,7 @@ clock の空き時間ではなく、START / STOP で区切る。
 - 違いは**物理だけ**: RVSWD は clock 線で bit を刻む。SWIO は clock 線が無く、**1 本の line を host が LOW に引くパルスの幅で 0/1 を符号化**する(line は pull-up で HIGH がアイドル)。LinkE 2.22 は 41 パルス(start + addr7 + R/W + data32)と 33 パルス(fast-read)を使い、1 = 約 260 ns、0 = 約 860 ns。
 - **既知の pulse 幅の実装は V003 実機で動作確認済み**。classic ESP32 GPIO16 から attach、DMI read/write、halt、RAM 実行、user flash 全 82 page 書込み、user code 実行、bootloader 再 entry まで成立した(実測 2026-09-18)。0/1 pulse 幅の**受理限界**と電気条件の限界は未確定。
 
+- SWIO の frame には parity が無い(RVSWD の short 形式とは違う)ので、線の上の誤りは線の上では見つからない。classic ESP32 → V003 では DMI の読みが一時的に誤り(返る address / value が合わない)、RAM に置いた payload を read-back したところ 1 bit の誤りが実際に見つかった。照合して再試行すると回復した。読みは照合し、書いたものは read-back で確かめる(classic ESP32 GPIO16 → UIAPduino V003 PD1、2026-09-18)。
 - **read 位相では、host が線を短く HIGH に駆動して充電する**(minichlink の `R_GLITCH_HIGH` と同じ)。内蔵 pull-up だけの常時 open-drain では、どの係数(8〜12)でも sample 時に線が LOW のままで、全 bit が 0 に読めた。充電を入れると最初の条件で DMCFGR `0x5aa50401`(直前に書いた鍵の読み戻し)、DMSTATUS `0x004c0c82`、DMHARTINFO `0x002120f4` が読めた(classic ESP32 GPIO16 → UIAPduino Pro Micro CH32V003 の PD1、外付け pull-up なし、2026-09-18)。充電の最小幅と、外付け pull-up があれば充電が要らないかは未確認。
 
 <a id="rvswd-open"></a>

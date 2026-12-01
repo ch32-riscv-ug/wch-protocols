@@ -80,5 +80,5 @@
 
 protocol が読めても「手に入る道具」が LinkE に偏っていた穴(任意 MCU をライタにする汎用 probe、PC との連携)は、OEP([oep-spec](https://github.com/Open-Embedded-Probe/oep-spec)、[oep-probe-arduino](https://github.com/Open-Embedded-Probe/oep-probe-arduino))と ch32rv が埋めた。
 
-**マイコンレス直接書込**(probe 無し、USB ケーブルだけ)の設計空間は [references/bootloader-design-space.ja.md](references/bootloader-design-space.ja.md)。要点: 勝負は BL への **entry**(常時 BL 先行 + host 検出窓 + Core が全 sketch に reboot-to-BL hook を保証 = ボタン不要)、BL は小さく保ち RAM stub で能力拡張、**第 3 の道 = board 内蔵ライタ MCU**(UIAPduino V006 の実例。entry 問題を消すが、内蔵 MCU の software USB と minichlink 固定が実地の限界 → HW USB 化と共通 protocol が要件)。
+**マイコンレス直接書込**(probe 無し、USB ケーブルだけ)の BL への entry の方式は [custom-bootloader §4](protocols/custom-bootloader.ja.md#entry-methods)。
 
