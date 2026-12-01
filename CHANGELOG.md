@@ -1,15 +1,21 @@
 # Changelog
 
-この repo の版ごとの変更。版はタグ(`vX.Y.Z`)で示す。外の repo からは、タグを付けた GitHub の URL と、明示したアンカー(`#cmd-rst-out` の形)か E 番号で引く([README](README.md#status))。
+この repo の版ごとの変更。版はタグ(`vX.Y.Z`)で示す。外の repo からは、タグを付けた GitHub の URL と、明示したアンカー(`#cmd-rst-out` の形)で引く([README](README.md#status))。
 
 ## Unreleased(v1 の準備)
 
 v1 に向けた組み直し。protocol の事実の正本をこの repo に一本化し、外から引ける識別子と機械可読の表を用意した。
 
+### 資料の置き場(2026-12-01)
+
+- oep-bench `docs/management.ja.md`「資料の置き場」の規則で整理した。事実と結論は protocols に書き、日付の付いた記録は残さない。
+- `experiments/`(実験と台帳、E 番号)、`references/`(調査と設計の検討)、`captures/`(capture と解析 script)を消した。今も通る結論は先に protocols へ移した(例: SWIO の read の充電、X035 の ndmreset の後の止まり続け、page の時間、WCH の loader の目録、IAP の系列ごとの番地、entry 方式の表)。根拠は「実測 日付」で書く。E 番号で引いていた所は、結論のある節に向け直す。
+- 残す理由のある波形は wireskein-captures に移した(`wire-linke-p4-2026-09-25/`、`v103-linke-long-2026-11-06/`、`linke-speed-codes-2026-09-25/`)。OEP の前身の検討の結論は oep-spec・oep-probe-arduino にある。消したものは git の履歴に残る。
+
 ### 識別子と形式
 
 - `protocols/*.ja.md` のすべての見出しと、すべての WCH-Link コマンドに、明示した ASCII のアンカー(`<a id="…"></a>`)を付けた。見出しの文字を直してもアンカーは変わらない。`tools/check_anchors.py` が、見出しにアンカーがあることと、仕様の文書へのアンカー付きリンクが解決することを確かめる。
-- E 番号は変えない。`.ja.md` のパスも変えない(英語版は後から隣に `.md` として足す)。
+- `.ja.md` のパスは変えない(英語版は後から隣に `.md` として足す)。
 - WCH-Link のコマンド表の正本を [protocols/data/wchlink-commands.csv](protocols/data/wchlink-commands.csv) にした(schema は [protocols/data/README.ja.md](protocols/data/README.ja.md)、版は `protocols/data/VERSION` = 1)。要求は frame 全体(`81 cmd len payload…`)で書き、len と payload を取り違える余地をなくした。列は status、根拠の種類、範囲(probe の variant と fw、chip)、受理と効果、他の実装での名前、出典。pc-to-link §4 / §5 / §5b / §7 / §8 / §10b の表は `tools/gen_command_tables.py` が CSV から作る。
 
 - AttachChip の family byte の表(pc-to-link §9)の正本を [`protocols/data/families.csv`](protocols/data/families.csv) にした。表は `tools/gen_command_tables.py` が作る(`--check` で一致を確かめる)。

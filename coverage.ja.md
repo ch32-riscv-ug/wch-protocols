@@ -38,7 +38,6 @@
 | [software-usb](protocols/software-usb.ja.md) | **解説** | rv003usb の仕組み理解、移植の要点(pin/clock/割込)。BL の stub protocol は custom-bootloader §2b へ | USB descriptor / HID report の実 byte(capture) |
 | [link-to-target](protocols/link-to-target.ja.md) | **V003 SWIO = 実装可 / RVSWD = 概ね実装可** | SWIO で DMI・memory・CPU 制御・flash・boot 切替(E123〜E131)、RVSWD の short / long / burst の frame | RVSWD の形式の選択規則、**SWIO の pulse 幅・電気条件の許容限界**(既知の動作点は実証済み) |
 | [dap](protocols/dap.ja.md) | **未着手** | **mode 切替(両方向 `verified`)** | CMSIS-DAP v1/v2 判定。DAP mode の capture |
-| [captures](captures/README.ja.md) | (方法論 + 実例) | capture の取り方・replay 検証・**注釈付き実 fixture**(USB: attach・probe firmware 更新・H417 のコア選択、線: V003 / X035 の flash と LinkE の各操作) | ISP / DAP / HID BL の capture はこの repo の fixture に無い(ISP と HID BL は ch32rv の replay fixture にある) |
 | guides([overview](guides/overview.ja.md)/[advanced](guides/advanced.ja.md)) | (ガイド) | 全体像・層モデル・RE 方法論 | — |
 
 ## 3. 穴と、次に集める情報(優先順)

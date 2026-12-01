@@ -32,7 +32,7 @@ attach/DMI/flash の WCH-Link コマンドは 1 線/2 線で**同一**。配線�
 
 ## 3. RVSWD 2 線の線上フレーム(具体)
 
-status: 形式ごとに違う。**52-bit short 形式**は WCH-LinkE fw 2.22 + X035 / L103 / V203 の線と、複数の実機動作実装で `verified`。**84-bit long 形式**は CH549 Link fw 2.12 → V103 の線と LinkE の接続時の問い合わせで `verified`(target が答えるのは CH549 → V103 だけ)。**bulk burst**(15 + 38N clock)は LinkE 2.22 + X035 / L103 で構造を `verified`。根拠: [2026-09-11 V003/X035](../captures/fixtures/wire-flash-v003-x035-2026-09-11/README.ja.md) / [2026-09-25 L103/V203/V003](../captures/fixtures/wire-linke-p4-2026-09-25/README.ja.md) / 実測 2026-09-25。
+status: 形式ごとに違う。**52-bit short 形式**は WCH-LinkE fw 2.22 + X035 / L103 / V203 の線と、複数の実機動作実装で `verified`。**84-bit long 形式**は CH549 Link fw 2.12 → V103 の線と LinkE の接続時の問い合わせで `verified`(target が答えるのは CH549 → V103 だけ)。**bulk burst**(15 + 38N clock)は LinkE 2.22 + X035 / L103 で構造を `verified`。根拠: 2026-09-11 V003/X035 / 2026-09-25 L103/V203/V003(wireskein-captures `wire-linke-p4-2026-09-25/`) / 実測 2026-09-25。
 
 **要点: RVSWD は DMI の address / data / operation / status を運ぶが、線上形式は一つではない。** USB の `DmiOp`(cmd `0x08`)1 件は線上の DMI 1 frame になり、LinkE はその間に自分のアクセスを挟まない(LinkE 2.22 + L103)。一方、どの形式(short / long / burst)で送るか、AttachChip・flash・高速 read の中でどんな DMI 列を流すかは LinkE の firmware が決める。USB の byte 列がそのまま線に出る透過ブリッジではない。
 
@@ -67,7 +67,7 @@ clock の空き時間ではなく、START / STOP で区切る。
 - START: SWCLK が high(アイドル)の間に SWDIO が立ち下がる。高速区間では立ち下がりの約 160 ns 前、低速区間では high の中ほどに来る。
 - STOP: SWCLK が high の間に SWDIO が立ち上がり、その high が**その前の 16 回の high の中央値の 1.5 倍より長い**。high の長さは、LinkE の STOP が中央値の 3.3〜3.75 倍、OEP の short 形式の STOP が約 2 倍、target が high の間に線を動かす所が 1.2 倍までだった。決まった長さ(2 µs など)で切ると、速い LinkE の STOP の high(1.84〜2.0 µs)を取りこぼし、2 つの frame が 1 つ(170 clock)にまとまる(実測 2026-11-06、wireskein ee37142)。
 - read 中は **target も SWCLK の立ち上がりから 0.3 µs 以内に、high の間に SWDIO を変える**。形の上では START/STOP と同じなので、「frame の外の立下りだけを START とする」「後に長い high が続く立上りだけを STOP とする」という状態の区別が要る。
-- 空き時間で区切ると、低速設定の burst が 46 + 14×(3+35) + 7 のように割れ、前後の clock を 1 つ取り込んで read が 54 clock に見える(fixture 付属の `dmi_decode.py` はこの方式で、一部の write を R と表示し、frame を取りこぼす。値は START/STOP 方式と一致する)。WireSkein の decode は START/STOP で切る([captures/README](../captures/README.ja.md)「解析環境」)。
+- 空き時間で区切ると、低速設定の burst が 46 + 14×(3+35) + 7 のように割れ、前後の clock を 1 つ取り込んで read が 54 clock に見える(当時の解析 script はこの方式で、一部の write を R と表示し、frame を取りこぼす。値は START/STOP 方式と一致する)。WireSkein の decode は START/STOP で切る。
 
 <a id="short-frame"></a>
 
@@ -121,7 +121,7 @@ clock の空き時間ではなく、START / STOP で区切る。
   - 2〜202 個目の host の bit 41 は addr+data+op と合わせて**偶数**になる(資料の odd と合わない)。
   - **1 線の V003 でも同じ問い合わせが SWIO の pin に出る**。V003 の接続時には LOW 4.0 / 8.3 / 9.3 / 102 µs の組が 202 回並び、これは L103 の long frame 中の SWDIO の LOW 区間(4.1 / 8.3 / 9.3 / 102.3 µs)と同じ。続けて 0x7e/0x7d 書込みの short frame が数回出て、約 2 ms の LOW の後に SWIO の通信が始まる。LinkE は target の線の種類を知らずに、まず 2 線の形で問い合わせていると読める。
 - これは [riscv-debug-module.ja.md](riscv-debug-module.ja.md) の DMI トランザクションと 1:1(op/status のコード、addr=DMDATA0=`0x04`/DMCONTROL=`0x10` 等がそのまま線上の 7bit addr に乗る)。
-- 解析: WireSkein の decode(RVSWD / SWIO の frame と DMI)と、その出力を読む `captures/tools/linke_repeat_compare.py`(実行方法は [captures/README](../captures/README.ja.md)「解析環境」)。
+- 解析: WireSkein の decode(RVSWD / SWIO の frame と DMI)で、操作ごとの DMI 列を比べた。
 
 <a id="swio-relation"></a>
 
@@ -253,7 +253,7 @@ WCH 公開仕様は薄いが、**動作を主張する第三者実装が複数�
 
 ## 5. WCH-LinkE の線上の動作(実測)
 
-根拠: [2026-09-11 V003/X035](../captures/fixtures/wire-flash-v003-x035-2026-09-11/README.ja.md)(LA2016、50 MHz、USB の DMI capture と既知の 4 KiB payload つき)、[2026-09-25 L103/V203/V003](../captures/fixtures/wire-linke-p4-2026-09-25/README.ja.md)(ESP32-P4、12 操作 + 速度・DMI 単発・誤り・option byte・読出し保護・clock・monitor・反復・RedetectChip)。範囲は WCH-LinkE fw 2.22。CH549 Link の線は V103 の long 形式(§3)だけ。
+根拠: 2026-09-11 V003/X035(LA2016、50 MHz、USB の DMI capture と既知の 4 KiB payload つき)、2026-09-25 L103/V203/V003(wireskein-captures `wire-linke-p4-2026-09-25/`)(ESP32-P4、12 操作 + 速度・DMI 単発・誤り・option byte・読出し保護・clock・monitor・反復・RedetectChip)。範囲は WCH-LinkE fw 2.22。CH549 Link の線は V103 の long 形式(§3)だけ。
 
 <a id="attach-sequence"></a>
 
@@ -299,13 +299,13 @@ CH32X315 / V407 / M030 は 1 線(SWIO)で起き、DMI の非標準の番地で 2
 
 ### SDI monitor
 
-`verified`(WCH-LinkE 2.22 → CH32L103、`more/l103/monitor_sdi`、25 MHz 収録。復号の要約は [`monitor_sdi.dmi.txt`](../captures/fixtures/wire-linke-p4-2026-09-25/more/l103/monitor_sdi.dmi.txt)、作り方は [fixture の README](../captures/fixtures/wire-linke-p4-2026-09-25/README.ja.md))。LinkE は接続の列の後、DMDATA0 を約 29.5 µs ごとに読み続ける(収録の先頭 2 s で 63,368 回、間隔の 1〜99 % 点は 28.8〜30.4 µs)。0 以外(低 byte = 文字数、上位 3 byte = 文字)を読むと、**文字数に関係なく** DMDATA1 を読み(約 30 µs 後)、DMDATA0 に 0 を書いて受領を返す(約 62 µs 後)。文字数 1 / 2 / 7 の 68 回すべてがこの順だった。[serial-and-print](serial-and-print.ja.md) §3 の郵便受け方式が線上でもそのまま見える。25 MHz の収録では poll の SWCLK の high が 3〜7 sample しかなく、SWDIO は clock の縁で揺れる(WireSkein の decode は、揺れが収まった値で読む)。
+`verified`(WCH-LinkE 2.22 → CH32L103、`more/l103/monitor_sdi`、25 MHz 収録。復号の要約は `monitor_sdi.dmi.txt`(wireskein-captures `wire-linke-p4-2026-09-25/more/l103/monitor_sdi.dmi.txt`)、作り方は fixture の README(wireskein-captures `wire-linke-p4-2026-09-25/`))。LinkE は接続の列の後、DMDATA0 を約 29.5 µs ごとに読み続ける(収録の先頭 2 s で 63,368 回、間隔の 1〜99 % 点は 28.8〜30.4 µs)。0 以外(低 byte = 文字数、上位 3 byte = 文字)を読むと、**文字数に関係なく** DMDATA1 を読み(約 30 µs 後)、DMDATA0 に 0 を書いて受領を返す(約 62 µs 後)。文字数 1 / 2 / 7 の 68 回すべてがこの順だった。[serial-and-print](serial-and-print.ja.md) §3 の郵便受け方式が線上でもそのまま見える。25 MHz の収録では poll の SWCLK の high が 3〜7 sample しかなく、SWDIO は clock の縁で揺れる(WireSkein の decode は、揺れが収まった値で読む)。
 
 <a id="speed"></a>
 
 ### 速度設定と clock
 
-`0x0c` SetSpeed([pc-to-link](pc-to-link.ja.md) §4)。接続時の区間は設定に関係なく、long 3.04 µs・short 2.1 µs で一定。値は L103 と V203 で測った(実測 2026-09-25。解析は WireSkein の decode の `period_ns` などを読む `captures/tools/linke_speed_table.py`)。
+`0x0c` SetSpeed([pc-to-link](pc-to-link.ja.md) §4)。接続時の区間は設定に関係なく、long 3.04 µs・short 2.1 µs で一定。値は L103 と V203 で測った(実測 2026-09-25。解析は WireSkein の decode の `period_ns` などを読む)。
 
 | 設定 | flash 書込み(Program 経路) | 単発の DMI・読出し・burst |
 |---|---|---|

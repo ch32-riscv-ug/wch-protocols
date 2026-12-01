@@ -60,7 +60,7 @@ L2 の下、PC 側には「OS のドライバが device を握り、ツールが
 ### B-1. capture の取り方
 
 - **Linux**: `usbmon`(`/sys/kernel/debug/usb/usbmon/`)または Wireshark で USB bulk を丸ごと記録。
-- **ツール内蔵**: ch32rv は `--capture <file>` で自分の USB 往復を **NDJSON** に記録する。1 行 = 1 転送: `{seq, t_us, chan(cmd/data), dir(in/out), len, ok, data(hex)}` + 先頭に `_meta`/`_device` 行。詳細と参照 fixture は [captures/README.ja.md](../captures/README.ja.md)。
+- **ツール内蔵**: ch32rv は `--capture <file>` で自分の USB 往復を **NDJSON** に記録する。1 行 = 1 転送: `{seq, t_us, chan(cmd/data), dir(in/out), len, ok, data(hex)}` + 先頭に `_meta`/`_device` 行。詳細は ch32rv の docs/cli.ja.md(`--capture`)。
 - **突き合わせ**: 同じ操作(list→attach→flash→reset)を wlink / probe-rs / WCH 純正ツールでも記録し、**バイト列が一致するか**で裏を取る。firmware 版(2.11/2.12/2.15 等)ごとに差が出ることがあるので版も記録する。
 
 ### B-2. replay で検証を固定化する

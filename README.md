@@ -12,7 +12,7 @@ WCH の CH32 RISC-V マイコンを**書き込み・デバッグする際の pro
 
 1. **protocol の事実の正本はここ**。実装(ch32rv など)の repo は protocol の仕様を持たず、ここを引く。
 2. 実装の側で測った事実(capture、実機ログ)は、測った作業の中でここに書く。測定の原本(ログ、fixture)は実装の repo に置いてよいが、仕様の主張にはここから出典として引く。
-3. 外の repo からここを引くときは、版のタグを付けた GitHub の URL と、明示したアンカー(`#cmd-rst-out` の形)か E 番号を使う。見出しの文字列から自動で作られるアンカーや § 番号は、見出しを直すと変わるので使わない。
+3. 外の repo からここを引くときは、版のタグを付けた GitHub の URL と、明示したアンカー(`#cmd-rst-out` の形)を使う。見出しの文字列から自動で作られるアンカーや § 番号は、見出しを直すと変わるので使わない。
 
 ## 全体像 — 4 つの経路 × 層モデル
 
@@ -84,7 +84,6 @@ target(チップ)に到達する経路は 4 つあり、通る層が違う。詳
 - [`protocols/`](protocols/) — 領域別のプロトコル仕様([索引](protocols/README.ja.md))。機械可読の表は [`protocols/data/`](protocols/data/README.ja.md)
 - [`guides/`](guides/) — 全体を説明するガイド(初心者向け [overview.ja.md](guides/overview.ja.md) / 上級者向け [advanced.ja.md](guides/advanced.ja.md))
 - [`coverage.ja.md`](coverage.ja.md) — 文書ごとの実装可否と、残っている問い
-- [`captures/`](captures/) — 仕様の根拠にした capture(USB / 線)と解析 script([captures/README.ja.md](captures/README.ja.md))
 - [`tools/`](tools/) — repo の保守用 script([gen_command_tables.py](tools/gen_command_tables.py): コマンド表を CSV から作る / [check_anchors.py](tools/check_anchors.py): 見出しの明示アンカーと、アンカーへのリンクを確かめる)
 - [`CHANGELOG.md`](CHANGELOG.md) — 版ごとの変更
 

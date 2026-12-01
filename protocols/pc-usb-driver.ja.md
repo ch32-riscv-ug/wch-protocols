@@ -140,7 +140,7 @@ Linux/macOS は系統が 1 つなので常に usbfs(nusb)。
 
 ## 4. capture との関係
 
-capture([../captures/README.ja.md](../captures/README.ja.md))はこのドライバ層の**上**で取る。ch32rv の `--capture` は backend(nusb / CH375)の外側で記録するので、どちらの系統でも同じ NDJSON が残る。純正ツールの観察は usbmon(Linux で usbipd 共有)や Windows の USB キャプチャで行う。
+capture はこのドライバ層の**上**で取る。ch32rv の `--capture` は backend(nusb / CH375)の外側で記録するので、どちらの系統でも同じ NDJSON が残る。純正ツールの観察は usbmon(Linux で usbipd 共有)や Windows の USB キャプチャで行う。
 
 <a id="references"></a>
 
